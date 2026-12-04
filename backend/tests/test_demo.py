@@ -124,3 +124,30 @@ def test_run_story_is_repeatable(demo_client: TestClient) -> None:
     assert first["order_id"] != second["order_id"]
     assert first["run_id"] != second["run_id"]
     assert demo_client.get("/api/orders").json()["count"] >= 17
+
+
+def test_run_story_classifies_its_mock_order_as_demo_and_labels_the_sample(
+    demo_client: TestClient,
+) -> None:
+    """Regression for the shipment-safety story break (BUG-0021 follow-up).
+
+    The story's MOCK checkout row must be classified as demo data so the planner
+    may offer the clearly-labelled DEMO ONLY sample tracking, and the executed
+    proposal must carry that label. A real Sandbox row would stay is_demo=False
+    and never receive the sample (covered by test_agent_safety.py).
+    """
+    body = demo_client.post("/api/demo/run-story").json()
+    order = demo_client.get(f"/api/orders/{body['order_id']}").json()["order"]
+
+    assert order["source"] == "MOCK"
+    assert order["is_demo"] is True
+    assert order["demo_run_id"] == body["run_id"]
+    assert order["tracking_number"] == "1Z999AA10123456784"
+
+    actions = demo_client.get(f"/api/actions?order_id={body['order_id']}").json()["items"]
+    executed_tracking = [
+        a for a in actions if a["type"] == "ADD_TRACKING" and a["status"] == "EXECUTED"
+    ]
+    assert executed_tracking, "the story must execute the labelled ADD_TRACKING proposal"
+    assert "DEMO ONLY" in executed_tracking[0]["rationale"]
+    assert "never use this sample for a real shipment" in executed_tracking[0]["rationale"]

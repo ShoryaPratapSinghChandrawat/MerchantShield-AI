@@ -20,7 +20,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models.action import Action
-from app.models.enums import ActionStatus, Actor
+from app.models.enums import ActionStatus, Actor, SourceLabel
 from app.models.order import Order
 from app.services import actions as action_service
 from app.services import audit, disputes as dispute_service, orders as order_service, store
@@ -34,6 +34,7 @@ STORY_DAYS_FAST_FORWARD = 4
 
 async def run_story(session: Session, paypal: PayPalService) -> dict[str, Any]:
     steps: list[dict[str, Any]] = []
+    run_id = f"story-{uuid.uuid4().hex[:8]}"
     product = store.find_product(STORY_PRODUCT_ID)
     assert product is not None
 
@@ -67,6 +68,32 @@ async def run_story(session: Session, paypal: PayPalService) -> dict[str, Any]:
 
     order = session.get(Order, checkout["order_id"])
     assert order is not None
+
+    # The story's own checkout row belongs to THIS walkthrough, so classify it
+    # as demo data - but only when the MOCK adapter served it. A real Sandbox
+    # row (source=PAYPAL_SANDBOX) must stay is_demo=False so Reset Demo never
+    # deletes it, and the planner must never attach the labelled sample tracking
+    # value to it (BUG-0021). Marking the MOCK row lets the planner offer the
+    # clearly-labelled "DEMO ONLY" sample proposal that the story then executes.
+    if order.source == SourceLabel.MOCK.value:
+        order.is_demo = True
+        order.demo_run_id = run_id
+        session.commit()
+        audit.record(
+            session,
+            event="demo_story_order",
+            actor=Actor.SYSTEM,
+            order_id=order.id,
+            message=(
+                "Story checkout classified as demo data (MOCK adapter). The "
+                "labelled DEMO ONLY sample tracking is permitted for this "
+                "walkthrough row only."
+            ),
+            source=order.source,
+            is_demo=True,
+            demo_run_id=run_id,
+            commit=True,
+        )
 
     # 3 - fast-forward -------------------------------------------------------
     from app.db.seed import fast_forward
@@ -174,7 +201,7 @@ async def run_story(session: Session, paypal: PayPalService) -> dict[str, Any]:
     )
 
     return {
-        "run_id": f"story-{uuid.uuid4().hex[:8]}",
+        "run_id": run_id,
         "order_id": order.id,
         "order_ref": order.order_ref,
         "steps": steps,
