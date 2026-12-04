@@ -198,10 +198,13 @@ exist), confirming the tests are meaningful regression coverage.
 
 ### CI (authoritative, pinned browser)
 
-- **Run URL:** <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47260779870>
-- **Commit:** `9d07e576bb1784b451dc280403273a4ac4138c5c`
+- **Final-commit run URL:** <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47261266203>
+  on commit `4685fffae2431fabd75b5eea972eb8836fd04b29` (the final tree).
+- **Code-commit run URL:** <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47260779870>
+  on commit `9d07e576bb1784b451dc280403273a4ac4138c5c` (identical code; the later
+  commit changed only this document).
 - **Trigger:** push to `arena/90e45926-merchantshield-ai`
-- **Overall conclusion:** **SUCCESS**
+- **Overall conclusion (both runs):** **SUCCESS**
   - Backend tests (Python 3.11): **success**
   - Mutation check (phase-aware): **success**
   - Frontend build + Playwright (Node 24): **success** — including
@@ -297,10 +300,14 @@ Provide the independent reviewer (a **fresh session**, not this one):
 - Base branch: `main` @ `3754c6c1abab0e68d01a4fd630a971a10cdfd8d6`.
 - Full diff: `git diff main...arena/90e45926-merchantshield-ai`.
 - This document (`docs/ENGINEERING_STATUS.md`).
-- Test logs: T1–T8 commands above; CI run
-  <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47260779870>.
-- Repository commit: `9d07e576bb1784b451dc280403273a4ac4138c5c` (final docs commit
-  may follow; see `git log`).
+- Test logs: T1–T8 commands above; CI runs
+  <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47261266203>
+  (final commit) and
+  <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47260779870>
+  (code commit) — both all-green.
+- Repository commit: see `git log` on the branch; the final tree includes the
+  fail-closed fix, the demo-story fix, 20 new tests, docs truth updates, and
+  published screenshots.
 
 The reviewer must not edit code and must report blockers before implementation
 resumes. No PR has been opened and nothing has been merged; the branch is left
