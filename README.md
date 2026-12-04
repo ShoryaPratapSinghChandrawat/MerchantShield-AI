@@ -192,22 +192,37 @@ paths exist; both keep the secret out of source and conversation:
    `scripts\verify_paypal_live.py`. It gets a token, creates and reads back a
    $1.00 **Sandbox** order, captures nothing, and never touches production.
 
-2. **GitHub repository secrets + the manual workflow (after this branch is
-   merged).** In the repo: **Settings → Secrets and variables → Actions → New
-   repository secret**, add `LLM_API_KEY` (and optionally `PAYPAL_CLIENT_ID` /
-   `PAYPAL_CLIENT_SECRET`). Then **Actions → "Live verification (manual)" → Run
-   workflow**. The workflow is `workflow_dispatch`-only (a human must press the
-   button), reads the secrets at run time on GitHub's runner, and uploads
-   sanitized evidence artifacts. GitHub masks secret values in logs; the
-   scripts never print them. Note: GitHub registers a `workflow_dispatch`
-   workflow only once its file is on the default branch, so this path activates
-   when the PR carrying it merges.
+2. **GitHub repository secrets + the manual workflow (active on `main`).**
+   In the repo: **Settings → Secrets and variables → Actions → New repository
+   secret**, add `LLM_API_KEY` (and optionally `PAYPAL_CLIENT_ID` /
+   `PAYPAL_CLIENT_SECRET`). Repository secrets — not *Environment* secrets,
+   which the workflow cannot see. Then **Actions → "Live verification
+   (manual)" → Run workflow**. The workflow is `workflow_dispatch`-only (a
+   human must press the button), reads the secrets at run time on GitHub's
+   runner, and uploads sanitized evidence artifacts. GitHub masks secret
+   values in logs; the scripts never print them. Outcomes are also emitted as
+   check-run annotations (`::error::` / `::notice::`), so the PASS/FAIL reason
+   is readable on the run page even without opening the logs.
+
+**Recorded result — live Gemini: PASS (2026-12-04).** The workflow ran one real
+draft call through the app's adapter using the owner's repository-secret key:
+model `gemini-3.5-flash`, 1 HTTP attempt, hallucination guard passed
+([run 47267202992](https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47267202992)).
+Getting there required discovery, not guessing: the default model
+`gemini-2.5-flash` returned **http-404 for this key**, `gemini-2.5-flash-lite`
+also 404, and `gemini-flash-latest` timed out against the adapter's real 20 s
+runtime budget. The workflow therefore has a read-only **`list_models`** input
+(one `GET /v1beta/models` call that prints the model ids the API itself reports
+for the key) and a **`gemini_model`** input to verify a specific model. Model
+availability varies per key — if AI drafts fall back to templates at runtime,
+run the listing, pick a `generateContent` model that passes, and set
+`LLM_MODEL` accordingly (for the owner's key: `LLM_MODEL=gemini-3.5-flash`).
 
 Both scripts refuse to run without configuration (exit 2), claim success only
 from a real provider response (a template fallback is a FAIL, never a PASS),
-and write sanitized evidence with the key excluded. Until one of these runs
-happens, live Gemini and live PayPal Sandbox remain **NOT RUN** in the
-verification table above — no result is inferred from mocks.
+and write sanitized evidence with the key excluded. Live PayPal Sandbox
+remains **NOT RUN** in the verification table above until Sandbox credentials
+are supplied — no result is inferred from mocks.
 
 ## Node.js 24 is required for the frontend
 
@@ -248,7 +263,7 @@ baseline.
 
 | What | Status |
 | --- | --- |
-| Backend suite — **243 tests across 24 files** (config guards, UTC timestamps, seeding, demo reset, orders, risk rules, evidence score, the full action protocol, PayPal client + sandbox fail-closed mode, LLM wrapper and hallucination guard, ML, disputes, storefront, API contract, honesty scan, mutation-tooling self-test, planner shipment-safety, live-verification script guards) | **RAN HERE on 2026-12-04** — `243 passed`, 0 failed (local, mocked HTTP only). Includes the 2 shipment-safety tests (now verified), 18 `PAYPAL_MODE=sandbox` fail-closed tests and 6 live-verification guard tests |
+| Backend suite — **248 tests across 24 files** (config guards, UTC timestamps, seeding, demo reset, orders, risk rules, evidence score, the full action protocol, PayPal client + sandbox fail-closed mode, LLM wrapper and hallucination guard, ML, disputes, storefront, API contract, honesty scan, mutation-tooling self-test, planner shipment-safety, live-verification script guards) | **RAN HERE on 2026-12-04** — `248 passed`, 0 failed (local, mocked HTTP only). Includes the 2 shipment-safety tests (now verified), 18 `PAYPAL_MODE=sandbox` fail-closed tests and 11 live-verification guard tests |
 | Frontend `tsc --noEmit` | **RAN HERE** — clean, `strict` with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` |
 | Frontend `vite build` | **RAN HERE** — clean |
 | Mutation check — **16 applicable mutations** across phases 0, 1, 2, 5 and 6 (a mutation that no test notices is a hard failure) | **RAN HERE on 2026-12-04** — 16/16 caught, 0 survived (the red baseline that previously blocked it is fixed); report in `artifacts/phase-6/MUTATION_REPORT.md` |
@@ -256,7 +271,7 @@ baseline.
 | GitHub Actions CI (backend tests, frontend build + Playwright with the pinned browser, mutation check) | **RAN IN CI on the quality branch (2026-12-04)** — run URL and per-job result are recorded in [`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md). The earlier Phase-0 green run (`048cdd4`, `DECISIONS.md` D-023) is historical |
 | Windows 11 / PowerShell | **NOT VERIFIED ON WINDOWS** — every command is written for PowerShell 5.1 and `scripts\windows_check.ps1` exists to check it, but no Windows machine has executed this build |
 | A live PayPal Sandbox call | **NOT RUN** — the Orders v2 Sandbox client is implemented and covered by mocked-HTTP tests, but this repository has no recorded live Sandbox call. `scripts/verify_paypal_live.py` is the explicit verification step |
-| A live Gemini call | **NOT RUN** — the provider adapter is implemented, but no live Gemini request was made in the recorded build. The demo uses deterministic templates |
+| A live Gemini call | **PASS on 2026-12-04** — the manually gated workflow made one real `generateContent` call through the app's adapter with the owner's repository-secret key: model `gemini-3.5-flash`, 1 HTTP attempt, hallucination guard passed ([run 47267202992](https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47267202992), sanitized evidence artifact `live-gemini-evidence`). Note: the app's default model `gemini-2.5-flash` returned **404 for this key** (as did `gemini-2.5-flash-lite`), and `gemini-flash-latest` exceeded the adapter's 20 s budget — set `LLM_MODEL=gemini-3.5-flash` at runtime to get real AI drafts with this key. Cost: UNKNOWN (owner's Google plan). The default demo still uses deterministic templates |
 | The explainer video — `artifacts/video/merchantshield-ai-explainer.mp4`, 2:55, 1920×1080 | **BUILT HERE and committed** — app frames captured from the running build in Chromium, narration synthesised, transcript and per-shot timings in `artifacts/video/video-manifest.json`. A YouTube URL is referenced in `DEVPOST_TEXT.md`; public playback was not independently verified in this repository review |
 
 ## Screenshots
@@ -285,7 +300,7 @@ backend/
   app/db/           base, sqlite_url, seed (15 story orders + demo reset)
   ml/               generate_data.py (synthetic orders), train.py (sklearn, offline),
                     model/ (gitignored artefact, retrained on first boot if absent)
-  tests/            243 tests across 24 files (incl. planner shipment-safety, sandbox fail-closed mode, live-verify guards)
+  tests/            248 tests across 24 files (incl. planner shipment-safety, sandbox fail-closed mode, live-verify guards)
 frontend/
   src/pages/        Dashboard (labelled "Overview"), Orders, Store, Disputes, Audit,
                     Walkthrough, About (labelled "Methodology")

@@ -51,7 +51,23 @@ from app.services.paypal_client import (  # noqa: E402
 
 def _fail(message: str, code: int = 1) -> int:
     print(f"FAIL  {message}")
+    _annotate(message, level="error")
     return code
+
+
+def _annotate(message: str, *, level: str = "notice") -> None:
+    """Surface the outcome as a CI annotation / step summary (readable via the
+    GitHub API even when raw logs and artifact blobs are unreachable). Never
+    includes the client secret or a token. Outside CI this is a no-op."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::{level}::{message}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write(f"- {level.upper()}: {message}\n")
+        except OSError:
+            pass
 
 
 async def main() -> int:
@@ -118,6 +134,11 @@ async def main() -> int:
     print("All steps answered. In the app these rows would be stored as:")
     print("    source = PAYPAL_SANDBOX   is_demo = false")
     print("Nothing was captured, no dispute was filed, no production host was contacted.")
+    _annotate(
+        "PayPal Sandbox LIVE verification PASS: OAuth token, $1.00 order created "
+        "and read back. Nothing captured, no dispute filed, Sandbox host only.",
+        level="notice",
+    )
     return 0
 
 

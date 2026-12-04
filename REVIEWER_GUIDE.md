@@ -76,8 +76,8 @@ PayPal or move money.
 The current full local test run is dated **2026-12-04** (quality milestone;
 Debian 12, Python 3.11.2, Node 24.23.0, substitute Chromium 153):
 
-- **243 backend tests passed, 0 failed** across 24 files (local, mocked HTTP),
-  including 6 guards for the owner-gated live-verification scripts.
+- **248 backend tests passed, 0 failed** across 24 files (local, mocked HTTP),
+  including 11 guards for the owner-gated live-verification scripts.
 - The two planner shipment-data safety tests added on 2026-11-24 **have now been
   run and pass**, plus a source-axis defense test.
 - 18 new `PAYPAL_MODE=sandbox` fail-closed tests pass (no silent MOCK downgrade).
@@ -89,8 +89,12 @@ Debian 12, Python 3.11.2, Node 24.23.0, substitute Chromium 153):
 Command-by-command evidence and finding classifications are in
 [`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md). The GitHub Actions
 result for the quality branch is recorded there; the earlier Phase-0 green run
-(`048cdd4`) is historical. Live PayPal Sandbox and Gemini calls remain **NOT RUN**
-(no credentials in this environment).
+(`048cdd4`) is historical. **Live Gemini: PASS on 2026-12-04** via the manually
+gated workflow with the owner's repository-secret key (model `gemini-3.5-flash`,
+1 attempt, guard passed — [run 47267202992](https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47267202992));
+the app-default `gemini-2.5-flash` returned 404 for that key, so runtime AI
+drafts need `LLM_MODEL=gemini-3.5-flash`. Live PayPal Sandbox remains **NOT RUN**
+(no Sandbox credentials supplied).
 
 ## 6. Model and data limitations
 
@@ -99,8 +103,11 @@ the same hand-written rule logic, with 8% label noise. Its reported accuracy
 and ROC AUC therefore describe a controlled synthetic benchmark. They do not
 show that the model predicts actual PayPal disputes or merchant losses.
 
-The Gemini integration is optional. No live Gemini request was recorded for
-this build; the walkthrough uses deterministic templates. The factual guard
+The Gemini integration is optional. One live Gemini request was verified on
+2026-12-04 (PASS, run 47267202992, model `gemini-3.5-flash`, hallucination guard
+passed); the default walkthrough still uses deterministic templates, and the
+app-default model `gemini-2.5-flash` returned 404 for the owner's key, so
+runtime AI drafts require `LLM_MODEL=gemini-3.5-flash`. The factual guard
 checks selected entity patterns against the supplied packet and is not a
 general-purpose hallucination detector.
 
@@ -125,7 +132,7 @@ the repository and states the relevant limitation alongside it.
 
 | Criterion | Evidence a reviewer can inspect | Boundary / remaining weakness |
 | --- | --- | --- |
-| **Technological implementation** | FastAPI + React/TypeScript application; 25-rule engine; synthetic-data logistic-regression estimate; human-approved action state machine; PayPal Orders v2 Sandbox client with fail-closed `sandbox` mode; 243 backend tests, 32 browser runs and 16/16 mutation checks in the 2026-12-04 local run (incl. the now-verified shipment-safety tests); manually gated live-verification workflow for owner-supplied secrets | The recorded build did not make a live PayPal Sandbox call or a live Gemini request; the default walkthrough is mock/template based; PayPal dispute submission is simulated |
+| **Technological implementation** | FastAPI + React/TypeScript application; 25-rule engine; synthetic-data logistic-regression estimate; human-approved action state machine; PayPal Orders v2 Sandbox client with fail-closed `sandbox` mode; 248 backend tests, 32 browser runs and 16/16 mutation checks in the 2026-12-04 local run (incl. the now-verified shipment-safety tests); manually gated live-verification workflow for owner-supplied secrets; one live Gemini draft call verified PASS (run 47267202992, model `gemini-3.5-flash`) | No live PayPal Sandbox call was made (credentials not supplied); the default walkthrough is mock/template based and runtime AI drafts need `LLM_MODEL=gemini-3.5-flash` for the owner's key (the 2.5-flash default 404s for it); PayPal dispute submission is simulated |
 | **Design** | Guided walkthrough, separate Orders / Action Inbox / Audit / Disputes experiences, explicit provenance labels, responsive Playwright coverage | The demonstrated checkout and external results use mock/simulated data; no production merchant usability study is claimed |
 | **Potential impact** | Focuses on the operational gap between an order being shipped and the evidence being available when a dispute occurs; shows evidence present/missing and a response packet | No measured reduction in disputes, chargebacks, losses or merchant workload; no real-merchant outcome study is included |
 | **Innovation / idea** | Connects pre-dispute evidence readiness with post-dispute packet preparation and human-approved actions, rather than presenting only a dispute-response text generator | This is a product-direction distinction, not a claim that no competing product offers similar features; the wider gallery includes adjacent dispute automation projects |

@@ -17,9 +17,10 @@
 #     depends on the owner's Google account plan.
 #   * Evidence artifacts are sanitized by the scripts (no keys, no tokens).
 #
-# NOTE: GitHub only registers workflow_dispatch once this file exists on the
-# DEFAULT branch. Until the PR carrying it is merged, run the scripts locally
-# instead (see each script's docstring).
+# NOTE: workflow_dispatch is only permitted because this file exists on the
+# DEFAULT branch (merged on main). Dispatching with `--ref <branch>` uses the
+# workflow definition AND the code from <branch>, so in-flight changes here can
+# be exercised on the arena branch before their PR is merged.
 
 name: Live verification (manual)
 
@@ -30,6 +31,14 @@ on:
         description: "Live Gemini check (requires the LLM_API_KEY repository secret)"
         type: boolean
         default: true
+      gemini_model:
+        description: "Gemini model id (blank = app default gemini-2.5-flash)"
+        type: string
+        default: ""
+      list_models:
+        description: "Only list models this key can use (read-only, no draft call)"
+        type: boolean
+        default: false
       verify_paypal:
         description: "Live PayPal Sandbox check (requires PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET secrets)"
         type: boolean
@@ -75,9 +84,14 @@ jobs:
         env:
           LLM_PROVIDER: gemini
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          # Blank input -> empty env -> Settings.llm_model falsy -> app default.
+          LLM_MODEL: ${{ inputs.gemini_model }}
+          LIST_MODELS: ${{ inputs.list_models }}
         run: |
           mkdir -p artifacts/phase-6/live
-          python scripts/verify_gemini_live.py | tee artifacts/phase-6/live/gemini-verification.txt
+          args=()
+          if [ "$LIST_MODELS" = "true" ]; then args+=(--list-models); fi
+          python scripts/verify_gemini_live.py "${args[@]}" | tee artifacts/phase-6/live/gemini-verification.txt
 
       - name: Upload sanitized evidence
         if: always()

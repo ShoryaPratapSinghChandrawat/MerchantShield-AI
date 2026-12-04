@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -74,13 +75,72 @@ SYNTHETIC_FACTS: dict[str, Any] = {
 
 def _fail(message: str, code: int = 1) -> int:
     print(f"FAIL  {message}")
+    _annotate(message, level="error")
     return code
+
+
+def _annotate(message: str, *, level: str = "notice") -> None:
+    """Surface the outcome where CI readers (and the API) can see it.
+
+    In GitHub Actions, ``::error::`` / ``::notice::`` become check-run
+    annotations, which are readable through the GitHub API even when the raw
+    job logs and artifact blobs are not reachable. The message never contains
+    the API key. Outside CI this is a no-op.
+    """
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::{level}::{message}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write(f"- {level.upper()}: {message}\n")
+        except OSError:
+            pass
+
+
+#: The documented "list models" endpoint. Used only by --list-models so a valid
+#: model name is discovered from the API rather than guessed.
+GEMINI_MODELS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+async def _list_models(settings: Settings, transport: httpx.AsyncBaseTransport | None) -> int:
+    """Print the models this key can actually use for generateContent.
+
+    Never prints the key. Model names come from the API response, so nothing is
+    invented. This is a read-only call.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=20.0, transport=transport) as client:
+            response = await client.get(
+                GEMINI_MODELS_ENDPOINT, params={"key": settings.llm_api_key or ""}
+            )
+    except Exception as exc:  # network problems must not crash the diagnostic
+        return _fail(f"could not reach the models endpoint ({type(exc).__name__})")
+    if response.status_code != 200:
+        return _fail(f"could not list models: http-{response.status_code}")
+    try:
+        data = response.json()
+    except ValueError:
+        return _fail("models endpoint returned unparsable JSON")
+    names = sorted(
+        str(m.get("name", "")).removeprefix("models/")
+        for m in data.get("models", [])
+        if "generateContent" in (m.get("supportedGenerationMethods") or [])
+    )
+    if not names:
+        return _fail("the key lists no models supporting generateContent")
+    print("Models available to this key for generateContent:")
+    for name in names:
+        print(f"  - {name}")
+    _annotate("Available Gemini models (generateContent): " + ", ".join(names), level="notice")
+    return 0
 
 
 async def main(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
     evidence_dir: Path | None = None,
+    list_only: bool = False,
 ) -> int:
     settings = Settings()
     if settings.llm_provider != "gemini":
@@ -95,6 +155,9 @@ async def main(
             "repository secret; never commit it or paste it into chat.",
             code=2,
         )
+
+    if list_only:
+        return await _list_models(settings, transport)
 
     client = LLMClient(settings=settings, transport=transport)
     model = client.model
@@ -142,17 +205,24 @@ async def main(
         )
 
     if result.guard_triggered:
-        print(
-            "PASS  live Gemini response received, but the hallucination guard "
+        message = (
+            "live Gemini response received, but the hallucination guard "
             f"replaced the draft (invented: {result.invented}). Connectivity is "
             "verified; the guard did its job."
         )
+        print(f"PASS  {message}")
     else:
-        print("PASS  live Gemini response received and the hallucination guard passed.")
+        message = "live Gemini response received and the hallucination guard passed."
+        print(f"PASS  {message}")
     print(f"      draft origin: {result.origin} | HTTP attempts: {client.calls}")
     print("      In the app this draft would be labelled 'AI draft' (LIVE provider).")
+    _annotate(
+        f"Gemini LIVE verification PASS (model={model}, attempts={client.calls}, "
+        f"guard_triggered={result.guard_triggered}): {message}",
+        level="notice",
+    )
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main()))
+    raise SystemExit(asyncio.run(main(list_only="--list-models" in sys.argv[1:])))
