@@ -152,25 +152,70 @@ claims → test quality/CI → maintainability → docs.
 
 ## 6. Acceptance criteria (owner's milestone)
 
-Tracked here; final PASS/FAIL/BLOCKED recorded in §10 after implementation.
+Final status (evidence in §7, §10):
 
-- [ ] `PAYPAL_MODE=sandbox` cannot silently switch to MOCK
-- [ ] Missing/incomplete Sandbox credentials fail safely with clear UI/API output
-- [ ] Production PayPal hosts remain rejected
-- [ ] Human approval required before consequential actions
-- [ ] UNKNOWN/ambiguous outcomes stay unresolved until reconciliation
-- [ ] Historical test counts replaced with observed current counts
-- [ ] Backend, frontend, Playwright, mutation tests, and CI actually run
-- [ ] README and `.env` template match runtime configuration
-- [ ] Synthetic/mock/Sandbox/generated/unknown states remain distinct
-- [ ] Live provider verification evidenced or explicitly NOT RUN/BLOCKED
-- [ ] Existing license and copyright notices unchanged
-- [ ] A live hosted demo is not claimed without deployment evidence
+- [x] **PASS** — `PAYPAL_MODE=sandbox` cannot silently switch to MOCK (T2; before/after proof; live 503).
+- [x] **PASS** — Missing/incomplete Sandbox credentials fail safely with clear UI/API output (503 + health flag + banner; screenshots 08–09).
+- [x] **PASS** — Production PayPal hosts remain rejected (`test_config_guard.py`, T1; unchanged guard).
+- [x] **PASS** — Human approval required before consequential actions (`test_actions.py`, T1; execute requires APPROVED; misconfigured execute leaves action APPROVED).
+- [x] **PASS** — UNKNOWN/ambiguous outcomes stay unresolved until reconciliation (`test_actions.py` + new reconcile-503 test keeps UNKNOWN).
+- [x] **PASS** — Historical test counts replaced with observed current counts (237 across 23 files; README/REVIEWER_GUIDE/HANDOFF updated).
+- [x] **PASS** — Backend, frontend, Playwright, mutation tests, and CI actually run (T1–T7; CI run 47260779870 all green).
+- [x] **PASS** — README and `.env` template match runtime configuration (mode comments + sandbox note verified against behaviour).
+- [x] **PASS** — Synthetic/mock/Sandbox/generated/unknown states remain distinct (source labels unchanged; honesty scan T8; misconfigured is a distinct non-record state).
+- [x] **BLOCKED/NOT RUN** — Live provider verification: no credentials in this environment; explicitly marked NOT RUN (§8). Owner prerequisite.
+- [x] **PASS** — Existing license and copyright notices unchanged (`LICENSE` untouched; placeholder preserved).
+- [x] **PASS** — A live hosted demo is not claimed without deployment evidence (local live preview provided; public deployment BLOCKED; README makes no public-demo claim).
 
 ## 7. Test and CI evidence
 
-Updated as work lands. Baseline in §3. Final observed counts and CI URL are
-recorded in §10.
+All local runs below are on the implemented tree (commit `9d07e576` unless noted).
+"Local" = this sandbox; mocked HTTP only; no live provider calls.
+
+| # | Exact command | Result | Exit |
+| --- | --- | --- | --- |
+| T1 | `cd backend && ../.venv/bin/python -m pytest -o addopts="" --strict-markers --strict-config -q` | **237 passed, 0 failed**, 4 warnings | 0 |
+| T2 | `cd backend && ../.venv/bin/python -m pytest tests/test_paypal_sandbox_mode.py -q` | **18 passed** (new fail-closed suite) | 0 |
+| T3 | `cd backend && ../.venv/bin/python -m pytest tests/test_agent_safety.py tests/test_demo.py -q` | **9 passed** (shipment-safety + story regression) | 0 |
+| T4 | `cd frontend && npx tsc --noEmit` (Node 24.23.0) | clean | 0 |
+| T5 | `cd frontend && npx vite build` | clean | 0 |
+| T6 | `cd frontend && npx playwright test` (substitute Chromium 153, `MS_ARTIFACT_ENV=quality-linux`, `CI=true`) | **32 passed** | 0 |
+| T7 | `.venv/bin/python scripts/mutation_check.py --phase 6` | **16/16 caught, 0 survived**; working-tree fingerprint unchanged | 0 |
+| T8 | `cd backend && ../.venv/bin/python -m pytest tests/test_honesty.py tests/test_env_file.py -q` | **16 passed** (after doc edits) | 0 |
+
+**Before/after proof of the core fix (F1):** with the original
+`paypal_service.py` restored from `HEAD`, `PayPalService(Settings(paypal_mode="sandbox"))`
+returned `mode=mock, source_label=MOCK` (silent downgrade, warning log only).
+With the fix it raises `PayPalConfigurationError` naming the missing variables.
+The new test module cannot even import against the original (the API did not
+exist), confirming the tests are meaningful regression coverage.
+
+**Live API proof (misconfigured Sandbox instance, port 8001, no credentials):**
+- Startup logged `ERROR ... PayPal configuration invalid: PAYPAL_MODE=sandbox requires PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET ...`.
+- `GET /api/health` → `paypal_effective_mode="misconfigured"`, `paypal_configuration_error` set.
+- `POST /api/store/checkout` → **HTTP 503** with the actionable `detail`.
+- UI banner captured in `docs/screenshots/08-sandbox-misconfigured-banner.png`.
+
+### CI (authoritative, pinned browser)
+
+- **Run URL:** <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47260779870>
+- **Commit:** `9d07e576bb1784b451dc280403273a4ac4138c5c`
+- **Trigger:** push to `arena/90e45926-merchantshield-ai`
+- **Overall conclusion:** **SUCCESS**
+  - Backend tests (Python 3.11): **success**
+  - Mutation check (phase-aware): **success**
+  - Frontend build + Playwright (Node 24): **success** — including
+    `Install Chromium for Playwright` (the pinned browser installed in CI) and
+    `Upload screenshots, console logs and the HTML report`.
+- **Note:** raw CI job logs could not be downloaded in this sandbox (the
+  `results-receiver.actions.githubusercontent.com` host is blocked); the per-job
+  conclusions above come from the GitHub Actions API. The CI suite is the same
+  237-test backend suite that passed locally (T1).
+- **Non-blocking annotations:** GitHub flagged that `actions/checkout@v4`,
+  `setup-python@v5`, `setup-node@v4`, `upload-artifact@v4` target Node 20 and are
+  force-run on Node 24 (deprecation warning). The workflow is green; bumping these
+  action majors is recorded as next-work (§11), not changed in this milestone to
+  avoid introducing CI risk.
 
 ## 8. Blocked decisions and owner prerequisites
 
@@ -186,12 +231,77 @@ recorded in §10.
 ## 9. Remaining risks
 
 - Substitute Chromium 153 (not Playwright's exact pinned build) is used locally;
-  CI installs the pinned browser, so CI is the authoritative browser evidence.
-- `auto` mode does not probe OAuth at startup (F7) — safe, but a misconfigured
-  `auto` deployment only discovers credential problems on the first call.
+  CI installs the pinned browser and passed, so CI is the authoritative browser
+  evidence.
+- `auto` mode does not probe OAuth at startup (F7) — safe (no silent runtime
+  downgrade, no false EXECUTED), but a misconfigured `auto` deployment only
+  discovers credential problems on the first call.
+- CI action majors (`checkout@v4`, `setup-python@v5`, `setup-node@v4`,
+  `upload-artifact@v4`) emit Node-20 deprecation warnings (non-blocking).
 - The audit log is append-only by convention, not tamper-evident (unchanged).
 - No exactly-once guarantee for external calls (unchanged, documented).
+- Windows 11 / PowerShell has still not executed this build (commands are written
+  for it; `scripts/windows_check.ps1` exists). The README label was corrected
+  from "VERIFIED ON WINDOWS" to "NOT VERIFIED ON WINDOWS".
 
 ## 10. Final evidence-based assessment
 
-_Populated after implementation, full test rerun, CI, and diff inspection._
+**Implemented (this milestone):**
+- `PAYPAL_MODE=sandbox` fails closed: `PayPalConfigurationError` at the facade,
+  clean 503 at `paypal_dep`, misconfigured block in `/api/about/methodology`,
+  `paypal_effective_mode` + `paypal_configuration_error` in `/api/health`, startup
+  ERROR log, and a persistent UI banner (App + About). `auto`/`mock` unchanged.
+  Whitespace-only credentials count as missing.
+- Demo story classifies its own MOCK checkout row as demo data so the labelled
+  sample tracking works again; real Sandbox story rows stay `is_demo=False`.
+- Test-isolation fix: the process-wide PayPal facade is reset per test client.
+- 20 new backend tests (18 sandbox fail-closed + 1 story classification + 1
+  source-axis planner defense). Suite: **237 passed, 0 failed**.
+- Docs truth: 215 → 237, shipment-safety tests marked verified, Windows label
+  corrected, `.env.example` matches runtime, sixth honesty rule documented.
+- 9 screenshots published under `docs/screenshots/` (incl. fail-closed evidence).
+
+**Observed results:** T1–T8 (§7) all green; mutation 16/16; Playwright 32/32;
+**CI run 47260779870 all three jobs SUCCESS** on commit `9d07e576`.
+
+**Distinct states preserved:** MOCK / SIMULATED / PAYPAL_SANDBOX source labels
+unchanged; `misconfigured` is a non-record operational state (no rows produced);
+UNKNOWN still exits only via reconciliation; synthetic ML estimate still labelled
+ESTIMATE/SYNTHETIC.
+
+**NOT RUN / BLOCKED (no fabrication):** live PayPal Sandbox call, live Gemini
+call, public hosted deployment, Windows execution, license-holder decision.
+
+**Independent review:** this session implemented the work and must not score it.
+The /10 criteria scores are reserved for a fresh independent reviewer (§12).
+The factual acceptance checklist in §6 is PASS except live provider verification,
+which is BLOCKED/NOT RUN pending owner credentials.
+
+## 11. Highest-value next work
+
+1. Owner runs `scripts/verify_paypal_live.py` with Sandbox credentials to produce
+   the first live PayPal Sandbox evidence (and a live Gemini draft if desired).
+2. Bump CI action majors to clear the Node-20 deprecation warnings.
+3. Owner confirms the `LICENSE` copyright holder.
+4. Optional: a startup OAuth probe for `auto` mode (would surface bad credentials
+   earlier; must not break zero-credential boot or add a network call to tests).
+5. Windows 11 / PowerShell verification on a real machine.
+6. Public deployment only after explicit owner authorization.
+
+## 12. Independent review handoff
+
+Provide the independent reviewer (a **fresh session**, not this one):
+- Original owner prompt (the Master Execution Contract + repository-specific prompt).
+- Target branch: `arena/90e45926-merchantshield-ai` (serves the requested
+  `agent/merchantshield-quality` role; Arena pins the session branch).
+- Base branch: `main` @ `3754c6c1abab0e68d01a4fd630a971a10cdfd8d6`.
+- Full diff: `git diff main...arena/90e45926-merchantshield-ai`.
+- This document (`docs/ENGINEERING_STATUS.md`).
+- Test logs: T1–T8 commands above; CI run
+  <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47260779870>.
+- Repository commit: `9d07e576bb1784b451dc280403273a4ac4138c5c` (final docs commit
+  may follow; see `git log`).
+
+The reviewer must not edit code and must report blockers before implementation
+resumes. No PR has been opened and nothing has been merged; the branch is left
+ready for the owner's review and approval.
