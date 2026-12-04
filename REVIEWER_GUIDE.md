@@ -76,7 +76,8 @@ PayPal or move money.
 The current full local test run is dated **2026-12-04** (quality milestone;
 Debian 12, Python 3.11.2, Node 24.23.0, substitute Chromium 153):
 
-- **237 backend tests passed, 0 failed** across 23 files (local, mocked HTTP).
+- **243 backend tests passed, 0 failed** across 24 files (local, mocked HTTP),
+  including 6 guards for the owner-gated live-verification scripts.
 - The two planner shipment-data safety tests added on 2026-11-24 **have now been
   run and pass**, plus a source-axis defense test.
 - 18 new `PAYPAL_MODE=sandbox` fail-closed tests pass (no silent MOCK downgrade).
@@ -124,7 +125,7 @@ the repository and states the relevant limitation alongside it.
 
 | Criterion | Evidence a reviewer can inspect | Boundary / remaining weakness |
 | --- | --- | --- |
-| **Technological implementation** | FastAPI + React/TypeScript application; 25-rule engine; synthetic-data logistic-regression estimate; human-approved action state machine; PayPal Orders v2 Sandbox client with fail-closed `sandbox` mode; 237 backend tests, 32 browser runs and 16/16 mutation checks in the 2026-12-04 local run (incl. the now-verified shipment-safety tests) | The recorded build did not make a live PayPal Sandbox call or a live Gemini request; the default walkthrough is mock/template based; PayPal dispute submission is simulated |
+| **Technological implementation** | FastAPI + React/TypeScript application; 25-rule engine; synthetic-data logistic-regression estimate; human-approved action state machine; PayPal Orders v2 Sandbox client with fail-closed `sandbox` mode; 243 backend tests, 32 browser runs and 16/16 mutation checks in the 2026-12-04 local run (incl. the now-verified shipment-safety tests); manually gated live-verification workflow for owner-supplied secrets | The recorded build did not make a live PayPal Sandbox call or a live Gemini request; the default walkthrough is mock/template based; PayPal dispute submission is simulated |
 | **Design** | Guided walkthrough, separate Orders / Action Inbox / Audit / Disputes experiences, explicit provenance labels, responsive Playwright coverage | The demonstrated checkout and external results use mock/simulated data; no production merchant usability study is claimed |
 | **Potential impact** | Focuses on the operational gap between an order being shipped and the evidence being available when a dispute occurs; shows evidence present/missing and a response packet | No measured reduction in disputes, chargebacks, losses or merchant workload; no real-merchant outcome study is included |
 | **Innovation / idea** | Connects pre-dispute evidence readiness with post-dispute packet preparation and human-approved actions, rather than presenting only a dispute-response text generator | This is a product-direction distinction, not a claim that no competing product offers similar features; the wider gallery includes adjacent dispute automation projects |

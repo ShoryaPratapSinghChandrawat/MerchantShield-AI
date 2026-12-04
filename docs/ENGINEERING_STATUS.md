@@ -159,7 +159,7 @@ Final status (evidence in §7, §10):
 - [x] **PASS** — Production PayPal hosts remain rejected (`test_config_guard.py`, T1; unchanged guard).
 - [x] **PASS** — Human approval required before consequential actions (`test_actions.py`, T1; execute requires APPROVED; misconfigured execute leaves action APPROVED).
 - [x] **PASS** — UNKNOWN/ambiguous outcomes stay unresolved until reconciliation (`test_actions.py` + new reconcile-503 test keeps UNKNOWN).
-- [x] **PASS** — Historical test counts replaced with observed current counts (237 across 23 files; README/REVIEWER_GUIDE/HANDOFF updated).
+- [x] **PASS** — Historical test counts replaced with observed current counts (243 across 24 files after the live-verify guard tests; README/REVIEWER_GUIDE/HANDOFF updated).
 - [x] **PASS** — Backend, frontend, Playwright, mutation tests, and CI actually run (T1–T7; CI run 47260779870 all green).
 - [x] **PASS** — README and `.env` template match runtime configuration (mode comments + sandbox note verified against behaviour).
 - [x] **PASS** — Synthetic/mock/Sandbox/generated/unknown states remain distinct (source labels unchanged; honesty scan T8; misconfigured is a distinct non-record state).
@@ -220,6 +220,43 @@ exist), confirming the tests are meaningful regression coverage.
   action majors is recorded as next-work (§11), not changed in this milestone to
   avoid introducing CI risk.
 
+### Follow-up work (owner approved opening a PR; asked how to supply credentials)
+
+Added the safe, owner-gated live-verification path so credentials never enter
+chat or source:
+
+- `scripts/verify_gemini_live.py` — one live `generateContent` call through the
+  app's own `LLMClient`/`draft_dispute_response` path with a tiny SYNTHETIC
+  packet. Claims success ONLY from a live model response (a template fallback is
+  FAIL); a guard-replaced draft still counts as a live response and is labelled
+  as such. Writes sanitized evidence (`artifacts/phase-6/live/gemini-verification.json`);
+  the key is never printed or written. Exit 2 without configuration.
+- `.github/workflows/live-verification.yml` — **workflow_dispatch only** (manual
+  gate; never runs on push/PR, so secrets are never exposed to forks). Reads
+  `LLM_API_KEY` / `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` repository secrets
+  at run time, checks presence with a clear error, runs the scripts, uploads
+  sanitized artifacts. PayPal job is Sandbox-only, captures nothing. Gemini cost
+  is UNKNOWN (owner's plan); at most two HTTP attempts.
+- `backend/tests/test_live_verify_guards.py` — 6 tests: refusal without config
+  (both scripts), mocked live success + key-never-in-evidence, HTTP 403 is FAIL
+  not fallback-PASS, guard-triggered is still a live response.
+
+| # | Exact command | Result | Exit |
+| --- | --- | --- | --- |
+| T9 | `cd backend && ../.venv/bin/python -m pytest tests/test_live_verify_guards.py -v` | **6 passed** | 0 |
+| T10 | `cd backend && ../.venv/bin/python -m pytest -q` (full suite) | **243 passed, 0 failed** | 0 |
+| T11 | `.venv/bin/python scripts/verify_gemini_live.py` (no config) | refuses: "LLM_PROVIDER must be 'gemini'" | 2 |
+
+**Credential handoff (two safe paths, documented in README):**
+1. Local: owner sets env vars in their own terminal and runs the scripts; the
+   key never leaves their machine. Works immediately.
+2. GitHub repository secrets + the manual workflow. **Constraint:** GitHub
+   registers `workflow_dispatch` only once the workflow file is on the DEFAULT
+   branch, so this path activates after the PR merges. Until then, path 1.
+
+Live Gemini / live PayPal Sandbox remain **NOT RUN** until the owner executes
+one of these paths. No live result is inferred from the mocked guard tests.
+
 ## 8. Blocked decisions and owner prerequisites
 
 | Item | Status | What the owner must do |
@@ -258,14 +295,21 @@ exist), confirming the tests are meaningful regression coverage.
 - Demo story classifies its own MOCK checkout row as demo data so the labelled
   sample tracking works again; real Sandbox story rows stay `is_demo=False`.
 - Test-isolation fix: the process-wide PayPal facade is reset per test client.
-- 20 new backend tests (18 sandbox fail-closed + 1 story classification + 1
-  source-axis planner defense). Suite: **237 passed, 0 failed**.
-- Docs truth: 215 → 237, shipment-safety tests marked verified, Windows label
-  corrected, `.env.example` matches runtime, sixth honesty rule documented.
+- 26 new backend tests (18 sandbox fail-closed + 1 story classification + 1
+  source-axis planner defense + 6 live-verify script guards). Suite:
+  **243 passed, 0 failed** across 24 files.
+- Owner-gated live-verification path: `scripts/verify_gemini_live.py` +
+  `.github/workflows/live-verification.yml` (workflow_dispatch only, repository
+  secrets, sanitized evidence). Live calls still NOT RUN pending owner action.
+- Docs truth: 215 → 243, shipment-safety tests marked verified, Windows label
+  corrected, `.env.example` matches runtime, sixth honesty rule documented,
+  README explains both safe credential paths.
 - 9 screenshots published under `docs/screenshots/` (incl. fail-closed evidence).
 
-**Observed results:** T1–T8 (§7) all green; mutation 16/16; Playwright 32/32;
-**CI run 47260779870 all three jobs SUCCESS** on commit `9d07e576`.
+**Observed results:** T1–T11 (§7) all green; mutation 16/16; Playwright 32/32;
+CI all three jobs SUCCESS on `9d07e576`, `4685fff` and `ab4b8fd` (runs 47260779870,
+47261266203, 47261525124); the follow-up commit adds the live-verify path and is
+CI-verified on push.
 
 **Distinct states preserved:** MOCK / SIMULATED / PAYPAL_SANDBOX source labels
 unchanged; `misconfigured` is a non-record operational state (no rows produced);

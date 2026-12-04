@@ -1,0 +1,137 @@
+# Manually gated LIVE provider verification.
+#
+# This workflow is the safe way to hand credentials to the project: the owner
+# adds them as GitHub REPOSITORY SECRETS (Settings -> Secrets and variables ->
+# Actions), and this workflow reads them at run time on a GitHub-hosted runner.
+# The values never appear in chat, source, or logs (GitHub masks secrets), and
+# the verification scripts never print them.
+#
+# Safety properties:
+#   * workflow_dispatch ONLY - a human must press "Run workflow". It never runs
+#     on push or pull_request, so secrets are never exposed to forked PRs.
+#   * PayPal job talks to the SANDBOX host only (the app's validator enforces
+#     this); it creates and reads a $1.00 sandbox order, captures nothing,
+#     files nothing, and never touches production.
+#   * Gemini job makes at most two HTTP attempts (one call + the adapter's
+#     single retry) with a tiny SYNTHETIC facts packet. Cost is UNKNOWN and
+#     depends on the owner's Google account plan.
+#   * Evidence artifacts are sanitized by the scripts (no keys, no tokens).
+#
+# NOTE: GitHub only registers workflow_dispatch once this file exists on the
+# DEFAULT branch. Until the PR carrying it is merged, run the scripts locally
+# instead (see each script's docstring).
+
+name: Live verification (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify_gemini:
+        description: "Live Gemini check (requires the LLM_API_KEY repository secret)"
+        type: boolean
+        default: true
+      verify_paypal:
+        description: "Live PayPal Sandbox check (requires PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET secrets)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  live-gemini:
+    name: Live Gemini (one draft call)
+    if: ${{ inputs.verify_gemini }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r backend/requirements.txt
+
+      - name: Require the LLM_API_KEY secret
+        shell: bash
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          if [ -z "$LLM_API_KEY" ]; then
+            echo "::error::The LLM_API_KEY repository secret is not set. Add it under Settings -> Secrets and variables -> Actions, then re-run. Never paste the key into chat or commit it."
+            exit 1
+          fi
+          echo "LLM_API_KEY secret is present (value masked)."
+
+      - name: Run live Gemini verification
+        shell: bash
+        env:
+          LLM_PROVIDER: gemini
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          mkdir -p artifacts/phase-6/live
+          python scripts/verify_gemini_live.py | tee artifacts/phase-6/live/gemini-verification.txt
+
+      - name: Upload sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-gemini-evidence
+          path: artifacts/phase-6/live/**
+          if-no-files-found: warn
+          retention-days: 30
+
+  live-paypal-sandbox:
+    name: Live PayPal Sandbox (token + $1 order + read-back)
+    if: ${{ inputs.verify_paypal }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r backend/requirements.txt
+
+      - name: Require the Sandbox secrets
+        shell: bash
+        env:
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+        run: |
+          if [ -z "$PAYPAL_CLIENT_ID" ] || [ -z "$PAYPAL_CLIENT_SECRET" ]; then
+            echo "::error::PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET repository secrets must both be set (Sandbox app credentials from developer.paypal.com). Add them under Settings -> Secrets and variables -> Actions, then re-run."
+            exit 1
+          fi
+          echo "Sandbox secrets are present (values masked)."
+
+      - name: Run live PayPal Sandbox verification
+        shell: bash
+        env:
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+          PAYPAL_BASE_URL: https://api-m.sandbox.paypal.com
+        run: |
+          mkdir -p artifacts/phase-5/live
+          python scripts/verify_paypal_live.py | tee artifacts/phase-5/live/paypal-verification.txt
+
+      - name: Upload sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-paypal-sandbox-evidence
+          path: artifacts/phase-5/live/**
+          if-no-files-found: warn
+          retention-days: 30

@@ -172,6 +172,43 @@ Without it, drafts are deterministic templates labelled `Template draft`. With
 it, drafts are labelled `AI-generated, please review` and pass through the
 hallucination guard. `LLM_PROVIDER` accepts only `gemini` or `none`.
 
+### Live provider verification — how to supply credentials safely
+
+**Never paste a key into chat, commit it, or put it in a screenshot.** Two safe
+paths exist; both keep the secret out of source and conversation:
+
+1. **On your own machine (works today).** Set the key in your terminal's
+   environment and run the verification script locally. The key never leaves
+   your computer:
+
+   ```powershell
+   $env:LLM_PROVIDER = "gemini"
+   $env:LLM_API_KEY = "your-key"
+   .\.venv\Scripts\python.exe scripts\verify_gemini_live.py
+   ```
+
+   For PayPal Sandbox, set `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` (from a
+   Sandbox app at developer.paypal.com) and run
+   `scripts\verify_paypal_live.py`. It gets a token, creates and reads back a
+   $1.00 **Sandbox** order, captures nothing, and never touches production.
+
+2. **GitHub repository secrets + the manual workflow (after this branch is
+   merged).** In the repo: **Settings → Secrets and variables → Actions → New
+   repository secret**, add `LLM_API_KEY` (and optionally `PAYPAL_CLIENT_ID` /
+   `PAYPAL_CLIENT_SECRET`). Then **Actions → "Live verification (manual)" → Run
+   workflow**. The workflow is `workflow_dispatch`-only (a human must press the
+   button), reads the secrets at run time on GitHub's runner, and uploads
+   sanitized evidence artifacts. GitHub masks secret values in logs; the
+   scripts never print them. Note: GitHub registers a `workflow_dispatch`
+   workflow only once its file is on the default branch, so this path activates
+   when the PR carrying it merges.
+
+Both scripts refuse to run without configuration (exit 2), claim success only
+from a real provider response (a template fallback is a FAIL, never a PASS),
+and write sanitized evidence with the key excluded. Until one of these runs
+happens, live Gemini and live PayPal Sandbox remain **NOT RUN** in the
+verification table above — no result is inferred from mocks.
+
 ## Node.js 24 is required for the frontend
 
 The frontend is pinned to Node **24 LTS** (`frontend/package.json` declares
@@ -211,7 +248,7 @@ baseline.
 
 | What | Status |
 | --- | --- |
-| Backend suite — **237 tests across 23 files** (config guards, UTC timestamps, seeding, demo reset, orders, risk rules, evidence score, the full action protocol, PayPal client + sandbox fail-closed mode, LLM wrapper and hallucination guard, ML, disputes, storefront, API contract, honesty scan, mutation-tooling self-test, planner shipment-safety) | **RAN HERE on 2026-12-04** — `237 passed`, 0 failed (local, mocked HTTP only). Includes the 2 shipment-safety tests (now verified) and 18 new `PAYPAL_MODE=sandbox` fail-closed tests |
+| Backend suite — **243 tests across 24 files** (config guards, UTC timestamps, seeding, demo reset, orders, risk rules, evidence score, the full action protocol, PayPal client + sandbox fail-closed mode, LLM wrapper and hallucination guard, ML, disputes, storefront, API contract, honesty scan, mutation-tooling self-test, planner shipment-safety, live-verification script guards) | **RAN HERE on 2026-12-04** — `243 passed`, 0 failed (local, mocked HTTP only). Includes the 2 shipment-safety tests (now verified), 18 `PAYPAL_MODE=sandbox` fail-closed tests and 6 live-verification guard tests |
 | Frontend `tsc --noEmit` | **RAN HERE** — clean, `strict` with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` |
 | Frontend `vite build` | **RAN HERE** — clean |
 | Mutation check — **16 applicable mutations** across phases 0, 1, 2, 5 and 6 (a mutation that no test notices is a hard failure) | **RAN HERE on 2026-12-04** — 16/16 caught, 0 survived (the red baseline that previously blocked it is fixed); report in `artifacts/phase-6/MUTATION_REPORT.md` |
@@ -248,7 +285,7 @@ backend/
   app/db/           base, sqlite_url, seed (15 story orders + demo reset)
   ml/               generate_data.py (synthetic orders), train.py (sklearn, offline),
                     model/ (gitignored artefact, retrained on first boot if absent)
-  tests/            237 tests across 23 files (incl. planner shipment-safety and sandbox fail-closed mode)
+  tests/            243 tests across 24 files (incl. planner shipment-safety, sandbox fail-closed mode, live-verify guards)
 frontend/
   src/pages/        Dashboard (labelled "Overview"), Orders, Store, Disputes, Audit,
                     Walkthrough, About (labelled "Methodology")

@@ -31,7 +31,11 @@ The implementation includes:
 
 The latest full local verification is dated **2026-12-04** (quality milestone):
 
-- **237 backend tests passed, 0 failed** across 23 files (local, mocked HTTP).
+- **243 backend tests passed, 0 failed** across 24 files (local, mocked HTTP).
+- Live provider verification is owner-gated: `scripts/verify_gemini_live.py` and
+  `scripts/verify_paypal_live.py` run locally with env-var credentials, or via
+  the manual `Live verification (manual)` workflow using GitHub repository
+  secrets once it is on the default branch. Neither has been run yet (NOT RUN).
 - 16 Playwright tests across two viewport sizes (32 browser runs) passed.
 - The two planner shipment-data safety regression tests added on 2026-11-24
   **have now been run and pass**; 18 new `PAYPAL_MODE=sandbox` fail-closed tests
