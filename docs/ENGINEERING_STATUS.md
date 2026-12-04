@@ -322,6 +322,46 @@ README / `.env.example` / HANDOFF / REVIEWER_GUIDE document this.
 | T13 | `cd backend && ../.venv/bin/python -m pytest -o addopts="" --strict-markers --strict-config -q` (full suite) | **248 passed, 0 failed** across 24 files | 0 |
 | T14 | `gh workflow run live-verification.yml --ref arena/90e45926-merchantshield-ai -f verify_gemini=true -f gemini_model=gemini-3.5-flash -f verify_paypal=false` | run 47267202992 **SUCCESS**; annotation: "Gemini LIVE verification PASS (model=gemini-3.5-flash, attempts=1, guard_triggered=False)" | 0 |
 
+### README media milestone (2026-12-04, owner request: screenshots + narrated video in README)
+
+Owner merged PR #2 personally (2026-12-04T04:53:09Z). Then, at the owner's
+request ("place best screenshots … in readme and also make video … choose any
+male voice"):
+
+- **New screenshot** `docs/screenshots/10-dispute-packet.png` — the real dispute
+  packet (evidence checklist 80/100, tracking trail, template draft v1, green
+  SIMULATED-submission banner), captured full-page (1500×1417) from the running
+  MOCK demo via the same substitute-Chromium Playwright setup; zero console
+  errors. Provenance row added to `docs/screenshots/README.md`. (The older
+  `04-disputes.png` is the empty list state; the packet shot is the informative
+  one.)
+- **New video** `artifacts/video/merchantshield-ai-walkthrough.mp4` — **2:31**,
+  380 words, 8 scenes / 13 shots, 1920×1080 h264 + AAC, 15.9 MB. Narration:
+  synthesised **male voice**, owner-selected from two audition candidates; the
+  exact spoken text is in `artifacts/video/walkthrough-manifest.json`. Covers
+  the idea, feature tour, how it was built, and the differentiation — with the
+  honest boundaries spoken aloud (simulated demo data, one live Gemini call
+  verified, PayPal Sandbox owner-gated, nothing moves real money).
+- **Pipeline** `scripts/build_walkthrough_video.py` — imports the proven
+  helpers of `build_video.py` (captioned frames, zoom, audio-timed cuts) but
+  owns its scenes and writes `walkthrough-manifest.json`; the historical
+  explainer and its manifest are untouched. Two local fixes over the shared
+  helpers: zoom-safe text margins (captions never clip at 1.06× zoom) and a
+  dedicated outro card (the shared title card cannot wrap the long repo URL,
+  which ran off-screen — verified fixed by frame extraction). Two shots are
+  explicit crops of the full-page dispute capture, recorded per shot in the
+  manifest.
+- **README** — new top-of-page "See it in action" section: video link with the
+  overview as poster, then four inline screenshots (orders drawer, dispute
+  packet, guided story, fail-closed banner). "Videos" section documents both
+  videos and flags the explainer's 215-test narration as historical.
+  Verification table gains the walkthrough row. `.gitignore` whitelists the new
+  MP4 + manifest only.
+- **Verification:** frames extracted at 5 s / 66 s / 75 s / 148 s and inspected
+  (title, packet top/bottom, outro all readable); duration 151.57 s matches the
+  summed narration; audio stream present (AAC 48 kHz stereo). Backend suite
+  re-run after the README edits (honesty scan included): **248 passed**.
+
 ## 8. Blocked decisions and owner prerequisites
 
 | Item | Status | What the owner must do |

@@ -19,6 +19,7 @@ call was made, and no live provider verification is implied by these images.
 | `07-methodology.png` | Methodology page: rule score, synthetic-data ML estimate metrics, source-label counts. |
 | `08-sandbox-misconfigured-banner.png` | **Fail-closed evidence:** an instance started with `PAYPAL_MODE=sandbox` and no credentials. The header pill reads `PAYPAL SANDBOX (MISCONFIGURED)` and a red banner names the missing variables. The app did **not** fall back to MOCK. |
 | `09-sandbox-misconfigured-methodology.png` | The same misconfigured instance's Methodology page, reporting the PayPal configuration error instead of claiming a live adapter. |
+| `10-dispute-packet.png` | The dispute packet after the guided story ran: dispute `MS-79D2FC19` (`SIMULATED`), the evidence checklist at 80/100 with the tracking trail, the template response draft v1, and the green "Recorded with submission mode SIMULATED" banner. Full-page capture (1500×1417), taken later on 2026-12-04 from the same MOCK instance; zero console errors. |
 
 ## How to reproduce
 
@@ -35,6 +36,8 @@ DEMO_MODE=true PAYPAL_MODE=sandbox \
   .venv/bin/python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001
 ```
 
-Then navigate the SPA (`#/overview`, `#/orders`, …) and screenshot each page. The
-capture used Playwright with `MS_CHROMIUM_PATH` pointing at a local Chromium
-because the pinned browser download host is blocked in the build sandbox.
+Then navigate the SPA (`#/overview`, `#/orders`, …) and screenshot each page. For
+image 10, press **Run the story** on the Overview first, then open **Disputes →
+Open** and take a full-page screenshot. The capture used Playwright with
+`MS_CHROMIUM_PATH` pointing at a local Chromium because the pinned browser
+download host is blocked in the build sandbox.

@@ -8,6 +8,43 @@ here moves real money.
 
 Built as a submission to the **PayPal AI Hackathon 2026** (submission period closed 12 November 2026).
 
+## See it in action
+
+**▶ [Watch the 2:31 walkthrough video](artifacts/video/merchantshield-ai-walkthrough.mp4)** —
+narrated (male voice), built from the real screens below. It covers the idea,
+the feature tour, how the app was built, and what makes it different. The MP4
+is committed to this repository, so the link opens GitHub's video player.
+
+[![MerchantShield AI overview — click to watch the walkthrough](docs/screenshots/01-overview.png)](artifacts/video/merchantshield-ai-walkthrough.mp4)
+
+Every screen here is **MOCK / SIMULATED demo data**, and the app says so on
+screen: each record carries its real source label, and nothing moves real
+money. The tour below is the same flow the video walks through.
+
+**1 · Every order is scored by rules you can read.** The drawer attributes
+every risk point to a named rule — no black-box number.
+
+![Order drawer with attributed risk reasons](docs/screenshots/02-orders.png)
+
+**2 · When a dispute opens, the evidence packet is already assembled.**
+Checklist score, tracking trail, timeline, and a response draft that cites only
+recorded facts. Submission is labelled `SIMULATED`: no case is filed with PayPal.
+
+![Dispute packet with evidence checklist and template draft](docs/screenshots/10-dispute-packet.png)
+
+**3 · The guided story runs the whole lifecycle**, and every stage carries its
+real source label. The planner only proposes — a human approves every write.
+
+![Guided walkthrough with per-step source labels](docs/screenshots/06-walkthrough.png)
+
+**4 · Safety is fail-closed.** Sandbox mode without credentials refuses
+checkout with a clear banner instead of silently downgrading to MOCK.
+
+![Fail-closed banner when Sandbox credentials are missing](docs/screenshots/08-sandbox-misconfigured-banner.png)
+
+More screens (storefront, audit log, methodology) are in
+[`docs/screenshots/`](docs/screenshots/), with capture provenance.
+
 ### Quick start for judges (Windows 11, PowerShell)
 
 The same commands as [Run it in 5 minutes](#run-it-in-5-minutes-windows-11-powershell)
@@ -272,7 +309,8 @@ baseline.
 | Windows 11 / PowerShell | **NOT VERIFIED ON WINDOWS** — every command is written for PowerShell 5.1 and `scripts\windows_check.ps1` exists to check it, but no Windows machine has executed this build |
 | A live PayPal Sandbox call | **NOT RUN** — the Orders v2 Sandbox client is implemented and covered by mocked-HTTP tests, but this repository has no recorded live Sandbox call. `scripts/verify_paypal_live.py` is the explicit verification step |
 | A live Gemini call | **PASS on 2026-12-04** — the manually gated workflow made one real `generateContent` call through the app's adapter with the owner's repository-secret key: model `gemini-3.5-flash`, 1 HTTP attempt, hallucination guard passed ([run 47267202992](https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47267202992), sanitized evidence artifact `live-gemini-evidence`). Note: the app's default model `gemini-2.5-flash` returned **404 for this key** (as did `gemini-2.5-flash-lite`), and `gemini-flash-latest` exceeded the adapter's 20 s budget — set `LLM_MODEL=gemini-3.5-flash` at runtime to get real AI drafts with this key. Cost: UNKNOWN (owner's Google plan). The default demo still uses deterministic templates |
-| The explainer video — `artifacts/video/merchantshield-ai-explainer.mp4`, 2:55, 1920×1080 | **BUILT HERE and committed** — app frames captured from the running build in Chromium, narration synthesised, transcript and per-shot timings in `artifacts/video/video-manifest.json`. A YouTube URL is referenced in `DEVPOST_TEXT.md`; public playback was not independently verified in this repository review |
+| The explainer video — `artifacts/video/merchantshield-ai-explainer.mp4`, 2:55, 1920×1080 | **BUILT HERE and committed** — app frames captured from the running build in Chromium, narration synthesised, transcript and per-shot timings in `artifacts/video/video-manifest.json`. Its narration records the historical 215-test count. A YouTube URL is referenced in `DEVPOST_TEXT.md`; public playback was not independently verified in this repository review |
+| The walkthrough video — `artifacts/video/merchantshield-ai-walkthrough.mp4`, 2:31, 1920×1080 | **BUILT HERE on 2026-12-04 and committed** — 13 shots from the committed `docs/screenshots/` captures (MOCK/SIMULATED), synthesised male narration, transcript and per-shot timings in `artifacts/video/walkthrough-manifest.json`. Featured at the top of this README |
 
 ## Screenshots
 
@@ -424,10 +462,36 @@ Applicable mutations per phase — `0`: 3, `1`: 4, `2`: 12, `5`: 14, `6`: 16
 - [`AI_DISCLOSURE.md`](AI_DISCLOSURE.md) — how AI was used to build and inside
   the product.
 
-## The explainer video
+## Videos
+
+Two videos travel with this repository (`.gitignore` excludes the rest of
+`artifacts/` but not the MP4s and their manifests). Both are built from real
+screenshots of this build; narration is synthesised text, and each manifest
+contains exactly what was spoken.
+
+### The walkthrough (current, featured at the top of this README)
+
+`artifacts/video/merchantshield-ai-walkthrough.mp4` — **2:31**, 380 words,
+8 scenes / 13 shots, 1920×1080, male narration. Covers the idea, the feature
+tour, how the app was built, and what makes it different, using the committed
+screenshots in `docs/screenshots/` (MOCK/SIMULATED demo data). The transcript
+and per-shot timings are in
+[`artifacts/video/walkthrough-manifest.json`](artifacts/video/walkthrough-manifest.json).
+Rebuild it with:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\build_walkthrough_video.py --frames docs\screenshots --audio artifacts\video\audio-walkthrough --out artifacts\video\merchantshield-ai-walkthrough.mp4
+```
+
+(The audio clips are synthesised narration, not committed; the script needs
+Pillow and an ffmpeg binary — pass `--ffmpeg` if it is not on PATH.)
+
+### The original explainer (historical)
 
 `artifacts/video/merchantshield-ai-explainer.mp4` — **2:55**, 430 words of
-narration, 22 shots, built from real screenshots of this build. Rebuild it with:
+narration, 22 shots. Its narration records the **historical** 215-test count
+from before the quality milestone; the observed current count is 248 (see the
+verification table). Rebuild it with:
 
 ```powershell
 cd frontend
@@ -436,10 +500,8 @@ cd ..
 .\.venv\Scripts\python.exe scripts\build_video.py --frames artifacts\video\frames --audio artifacts\video\audio --out artifacts\video\merchantshield-ai-explainer.mp4
 ```
 
-The MP4 (26 MB) and its manifest are committed, so the video travels with the
-repository — `.gitignore` excludes the rest of `artifacts/` but not these two
-files. `DEMO_SCRIPT.md` has the transcript, the per-shot timings, and what the
-video claims and does not claim. YouTube upload:
+`DEMO_SCRIPT.md` has its transcript, per-shot timings, and what the video
+claims and does not claim. YouTube upload:
 [Referenced YouTube URL](https://www.youtube.com/watch?v=sudB7b-sN44) (public playback was not independently verified during this repository review).
 
 ## Licence
