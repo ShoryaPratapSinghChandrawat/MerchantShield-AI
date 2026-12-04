@@ -178,3 +178,73 @@ async def test_gemini_guard_triggered_is_still_a_live_response(
     assert evidence["hallucination_guard_triggered"] is True
     assert "1Z999AA10123456784" in evidence["invented_tokens"]
     assert evidence["draft_origin"] == "Template draft"
+
+
+# ------------------------------------------------------- CI observability
+async def test_gemini_failure_emits_ci_annotation_with_reason(
+    gemini_script: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """In CI the failure reason must be a check-run annotation (readable via the
+    GitHub API), and it must never contain the key."""
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "key-should-never-appear-123")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"error": {"status": "PERMISSION_DENIED"}})
+
+    code = await gemini_script.main(
+        transport=httpx.MockTransport(handler), evidence_dir=tmp_path
+    )
+    assert code == 1
+    out = capsys.readouterr().out
+    assert "::error::" in out
+    assert "http-403" in out
+    assert "key-should-never-appear-123" not in out
+
+
+async def test_gemini_success_emits_ci_notice(
+    gemini_script: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "key-should-never-appear-123")
+    body = json.dumps(
+        {
+            "body": "Order MS-LIVECHECK: we are gathering the tracking number.",
+            "missing_evidence": ["tracking number"],
+            "strategy_note": "Lead with the evidence still being gathered.",
+        }
+    )
+    code = await gemini_script.main(
+        transport=_gemini_reply(body), evidence_dir=tmp_path
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "::notice::" in out
+    assert "PASS" in out
+    assert "key-should-never-appear-123" not in out
+
+
+async def test_no_annotation_outside_ci(
+    gemini_script: ModuleType,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "key-should-never-appear-123")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={})
+
+    await gemini_script.main(transport=httpx.MockTransport(handler), evidence_dir=tmp_path)
+    out = capsys.readouterr().out
+    assert "::error::" not in out

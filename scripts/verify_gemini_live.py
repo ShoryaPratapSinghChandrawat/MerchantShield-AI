@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -74,7 +75,27 @@ SYNTHETIC_FACTS: dict[str, Any] = {
 
 def _fail(message: str, code: int = 1) -> int:
     print(f"FAIL  {message}")
+    _annotate(message, level="error")
     return code
+
+
+def _annotate(message: str, *, level: str = "notice") -> None:
+    """Surface the outcome where CI readers (and the API) can see it.
+
+    In GitHub Actions, ``::error::`` / ``::notice::`` become check-run
+    annotations, which are readable through the GitHub API even when the raw
+    job logs and artifact blobs are not reachable. The message never contains
+    the API key. Outside CI this is a no-op.
+    """
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::{level}::{message}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write(f"- {level.upper()}: {message}\n")
+        except OSError:
+            pass
 
 
 async def main(
@@ -142,15 +163,22 @@ async def main(
         )
 
     if result.guard_triggered:
-        print(
-            "PASS  live Gemini response received, but the hallucination guard "
+        message = (
+            "live Gemini response received, but the hallucination guard "
             f"replaced the draft (invented: {result.invented}). Connectivity is "
             "verified; the guard did its job."
         )
+        print(f"PASS  {message}")
     else:
-        print("PASS  live Gemini response received and the hallucination guard passed.")
+        message = "live Gemini response received and the hallucination guard passed."
+        print(f"PASS  {message}")
     print(f"      draft origin: {result.origin} | HTTP attempts: {client.calls}")
     print("      In the app this draft would be labelled 'AI draft' (LIVE provider).")
+    _annotate(
+        f"Gemini LIVE verification PASS (model={model}, attempts={client.calls}, "
+        f"guard_triggered={result.guard_triggered}): {message}",
+        level="notice",
+    )
     return 0
 
 
