@@ -98,10 +98,49 @@ def _annotate(message: str, *, level: str = "notice") -> None:
             pass
 
 
+#: The documented "list models" endpoint. Used only by --list-models so a valid
+#: model name is discovered from the API rather than guessed.
+GEMINI_MODELS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+async def _list_models(settings: Settings, transport: httpx.AsyncBaseTransport | None) -> int:
+    """Print the models this key can actually use for generateContent.
+
+    Never prints the key. Model names come from the API response, so nothing is
+    invented. This is a read-only call.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=20.0, transport=transport) as client:
+            response = await client.get(
+                GEMINI_MODELS_ENDPOINT, params={"key": settings.llm_api_key or ""}
+            )
+    except Exception as exc:  # network problems must not crash the diagnostic
+        return _fail(f"could not reach the models endpoint ({type(exc).__name__})")
+    if response.status_code != 200:
+        return _fail(f"could not list models: http-{response.status_code}")
+    try:
+        data = response.json()
+    except ValueError:
+        return _fail("models endpoint returned unparsable JSON")
+    names = sorted(
+        str(m.get("name", "")).removeprefix("models/")
+        for m in data.get("models", [])
+        if "generateContent" in (m.get("supportedGenerationMethods") or [])
+    )
+    if not names:
+        return _fail("the key lists no models supporting generateContent")
+    print("Models available to this key for generateContent:")
+    for name in names:
+        print(f"  - {name}")
+    _annotate("Available Gemini models (generateContent): " + ", ".join(names), level="notice")
+    return 0
+
+
 async def main(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
     evidence_dir: Path | None = None,
+    list_only: bool = False,
 ) -> int:
     settings = Settings()
     if settings.llm_provider != "gemini":
@@ -116,6 +155,9 @@ async def main(
             "repository secret; never commit it or paste it into chat.",
             code=2,
         )
+
+    if list_only:
+        return await _list_models(settings, transport)
 
     client = LLMClient(settings=settings, transport=transport)
     model = client.model
@@ -183,4 +225,4 @@ async def main(
 
 
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main()))
+    raise SystemExit(asyncio.run(main(list_only="--list-models" in sys.argv[1:])))
