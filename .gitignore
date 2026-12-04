@@ -31,7 +31,7 @@ test-results/
 
 # --- generated evidence, never packaged --------------------------------
 # Evidence directory: kept out of Git except the mutation reports (small text a
-# reviewer can check) and the explainer video, which IS a submission deliverable
+# reviewer can check) and the two videos, which ARE submission deliverables
 # and must travel with the repository rather than only sitting in a sandbox.
 artifacts/*
 !artifacts/*/
@@ -41,6 +41,8 @@ artifacts/*/*
 artifacts/video/*
 !artifacts/video/merchantshield-ai-explainer.mp4
 !artifacts/video/video-manifest.json
+!artifacts/video/merchantshield-ai-walkthrough.mp4
+!artifacts/video/walkthrough-manifest.json
 
 # --- packaging ---------------------------------------------------------
 *.zip
