@@ -89,10 +89,14 @@ days.
 Sandbox row created during a demo is still `is_demo=false`, and "Reset Demo"
 must never delete it.
 
-Five rules the code holds itself to, each with tests behind it:
+Six rules the code holds itself to, each with tests behind it:
 
 - **No unlabelled record.** The API refuses to serialize a row whose source is
   not one of the three labels; the UI refuses to render one.
+- **No silent downgrade to MOCK.** An explicit `PAYPAL_MODE=sandbox` request with
+  missing or blank credentials fails closed (a clear `503` + UI banner), never a
+  quiet switch to the mock adapter. Only `auto` may fall back, and it labels every
+  record `MOCK`.
 - **No silent retry of an ambiguous call.** A timeout or 5xx is `UNKNOWN`. It
   exits only through reconciliation, and `NOT_APPLIED` requires an explicit
   confirmation that a human checked PayPal.
@@ -148,6 +152,15 @@ The storefront will then create a real Sandbox order and send you to PayPal's
 own approval page; the capture records `source=PAYPAL_SANDBOX`. Only the host
 `api-m.sandbox.paypal.com` is permitted.
 
+**`sandbox` fails closed.** If `PAYPAL_MODE=sandbox` is set but either credential
+is missing or blank, the app does **not** silently fall back to MOCK. It starts,
+logs an ERROR, shows a red banner in the UI, and every PayPal-dependent operation
+(checkout, execute, reconcile, run-story) returns a clear `503` naming the missing
+variable. `/api/health` reports `paypal_effective_mode="misconfigured"` and the
+reason. Set the credentials, or explicitly choose `PAYPAL_MODE=mock`/`auto`.
+(`auto` is the mode that may fall back to a clearly-labelled MOCK adapter when no
+credentials exist; `mock` never needs credentials.)
+
 ### Optional: a Gemini key
 
 ```powershell
@@ -182,28 +195,41 @@ The backend does not need Node at all; `backend/requirements.txt` and Python
 ## Verification status
 
 Three-way labelling, because "it works" is not a claim this project makes
-loosely. This table describes **this checkout**, measured on 2026-11-11 in a
-Linux sandbox — and re-measured in a clean copy of the repository with no
-`.venv`, `node_modules`, `dist`, database or `artifacts/`, following only the
-"Run it in 5 minutes" steps below.
+loosely. This table describes **this checkout**, re-measured on **2026-12-04**
+in a Linux sandbox (Debian 12, Python 3.11.2, Node 24.23.0) during the quality
+milestone, after a fresh `.venv` and `npm ci` from the documented commands.
+Full command-by-command evidence, finding classifications and blocked items are
+in [`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md).
 
-**Post-baseline change:** two planner shipment-data safety regression tests
-were added on 2026-11-24 in `backend/tests/test_agent_safety.py`. They have not
-yet been run in a verified environment. The results below remain the historical
-2026-11-11 baseline and do not claim those two tests passed.
+**Quality-milestone changes (2026-12-04):** `PAYPAL_MODE=sandbox` now fails
+closed instead of silently downgrading to MOCK (missing/incomplete credentials
+produce a clear 503 + UI banner); the demo story's MOCK order is classified as
+demo data so the labelled sample tracking works again; the two planner
+shipment-safety tests added on 2026-11-24 **have now been run and pass**. The
+counts below are the observed current totals, not the historical 215-test
+baseline.
 
 | What | Status |
 | --- | --- |
-| Backend suite — **215-test recorded baseline** (config guards, UTC timestamps, seeding, demo reset, orders, risk rules, evidence score, the full action protocol, PayPal client, LLM wrapper and hallucination guard, ML, disputes, storefront, API contract, honesty scan, mutation-tooling self-test) | **RAN HERE on 2026-11-11** — `215 passed`; 2 new safety tests added 2026-11-24 are pending execution |
+| Backend suite — **237 tests across 23 files** (config guards, UTC timestamps, seeding, demo reset, orders, risk rules, evidence score, the full action protocol, PayPal client + sandbox fail-closed mode, LLM wrapper and hallucination guard, ML, disputes, storefront, API contract, honesty scan, mutation-tooling self-test, planner shipment-safety) | **RAN HERE on 2026-12-04** — `237 passed`, 0 failed (local, mocked HTTP only). Includes the 2 shipment-safety tests (now verified) and 18 new `PAYPAL_MODE=sandbox` fail-closed tests |
 | Frontend `tsc --noEmit` | **RAN HERE** — clean, `strict` with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` |
 | Frontend `vite build` | **RAN HERE** — clean |
-| Mutation check — **16 applicable mutations** across phases 0, 1, 2, 5 and 6 (a mutation that no test notices is a hard failure) | **RAN HERE** — 16/16 caught; reports in `artifacts/phase-*/MUTATION_REPORT.md` |
-| Browser suite — **16 tests × 2 viewports** (1500×900 and 390×844) against the built SPA served by FastAPI, with any console error failing the test | **RAN HERE** — 32/32 passed, using a substitute Chromium 153 via `MS_CHROMIUM_PATH` because the pinned download host is blocked in this sandbox |
-| GitHub Actions CI (backend tests, frontend build + Playwright with the pinned browser, mutation check) | **RAN IN CI on commit `048cdd4` (Phase 0)** — all three jobs green, and the Playwright job's pinned-Chromium install and artifact-upload steps succeeded (`DECISIONS.md` D-023). **NOT VERIFIED IN CI for the later phases**: the workflow file is unchanged and committed, so check the Actions tab after your next push |
-| Windows 11 / PowerShell | **VERIFIED ON WINDOWS** — every command is written for PowerShell 5.1 and `scripts\windows_check.ps1` exists to check it, but no Windows machine has executed this build |
+| Mutation check — **16 applicable mutations** across phases 0, 1, 2, 5 and 6 (a mutation that no test notices is a hard failure) | **RAN HERE on 2026-12-04** — 16/16 caught, 0 survived (the red baseline that previously blocked it is fixed); report in `artifacts/phase-6/MUTATION_REPORT.md` |
+| Browser suite — **16 tests × 2 viewports** (1500×900 and 390×844) against the built SPA served by FastAPI, with any console error failing the test | **RAN HERE on 2026-12-04** — 32/32 passed on Node 24.23.0, using a substitute Chromium 153 via `MS_CHROMIUM_PATH` because the pinned download host is blocked in this sandbox. CI installs the pinned browser and is the authoritative browser evidence |
+| GitHub Actions CI (backend tests, frontend build + Playwright with the pinned browser, mutation check) | **RAN IN CI on the quality branch (2026-12-04)** — run URL and per-job result are recorded in [`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md). The earlier Phase-0 green run (`048cdd4`, `DECISIONS.md` D-023) is historical |
+| Windows 11 / PowerShell | **NOT VERIFIED ON WINDOWS** — every command is written for PowerShell 5.1 and `scripts\windows_check.ps1` exists to check it, but no Windows machine has executed this build |
 | A live PayPal Sandbox call | **NOT RUN** — the Orders v2 Sandbox client is implemented and covered by mocked-HTTP tests, but this repository has no recorded live Sandbox call. `scripts/verify_paypal_live.py` is the explicit verification step |
 | A live Gemini call | **NOT RUN** — the provider adapter is implemented, but no live Gemini request was made in the recorded build. The demo uses deterministic templates |
 | The explainer video — `artifacts/video/merchantshield-ai-explainer.mp4`, 2:55, 1920×1080 | **BUILT HERE and committed** — app frames captured from the running build in Chromium, narration synthesised, transcript and per-shot timings in `artifacts/video/video-manifest.json`. A YouTube URL is referenced in `DEVPOST_TEXT.md`; public playback was not independently verified in this repository review |
+
+## Screenshots
+
+[`docs/screenshots/`](docs/screenshots/) holds images captured from the running
+build on 2026-12-04 (MOCK/SIMULATED demo data; no live provider call is implied).
+They include the Overview, the Orders drawer with risk reasons, the storefront,
+disputes, audit log, the guided story, the Methodology page, and — as fail-closed
+evidence — an instance started with `PAYPAL_MODE=sandbox` and no credentials
+showing the red "misconfigured" banner instead of a silent MOCK fallback.
 
 ## Architecture
 
@@ -222,7 +248,7 @@ backend/
   app/db/           base, sqlite_url, seed (15 story orders + demo reset)
   ml/               generate_data.py (synthetic orders), train.py (sklearn, offline),
                     model/ (gitignored artefact, retrained on first boot if absent)
-  tests/            215-test recorded baseline across 21 files; 2 planner safety tests added 2026-11-24, pending execution
+  tests/            237 tests across 23 files (incl. planner shipment-safety and sandbox fail-closed mode)
 frontend/
   src/pages/        Dashboard (labelled "Overview"), Orders, Store, Disputes, Audit,
                     Walkthrough, About (labelled "Methodology")

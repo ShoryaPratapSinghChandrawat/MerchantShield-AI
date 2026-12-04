@@ -73,19 +73,23 @@ PayPal or move money.
 
 ## 5. Verification evidence
 
-The README's last recorded full local test run is dated 2026-11-11:
+The current full local test run is dated **2026-12-04** (quality milestone;
+Debian 12, Python 3.11.2, Node 24.23.0, substitute Chromium 153):
 
-- 215 backend tests passed in the 2026-11-11 recorded run.
-- Two additional planner shipment-data safety tests were added on 2026-11-24; they have not yet been run in a verified environment.
+- **237 backend tests passed, 0 failed** across 23 files (local, mocked HTTP).
+- The two planner shipment-data safety tests added on 2026-11-24 **have now been
+  run and pass**, plus a source-axis defense test.
+- 18 new `PAYPAL_MODE=sandbox` fail-closed tests pass (no silent MOCK downgrade).
 - 16 Playwright tests × 2 viewport sizes = 32 browser runs passed.
-- 16/16 applicable mutations were caught.
+- 16/16 applicable mutations were caught (the red baseline that blocked the
+  mutation checker is fixed).
 - TypeScript strict type-check and Vite build passed.
 
-Those figures are reproduced as historical evidence; this guide edit has not
-re-run those tests. At the time of the README record, all three CI jobs were
-green on Phase 0 commit `048cdd4`, while later phases had not been verified
-in CI. Check the Actions tab for the result of the latest run before relying on
-a current CI claim.
+Command-by-command evidence and finding classifications are in
+[`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md). The GitHub Actions
+result for the quality branch is recorded there; the earlier Phase-0 green run
+(`048cdd4`) is historical. Live PayPal Sandbox and Gemini calls remain **NOT RUN**
+(no credentials in this environment).
 
 ## 6. Model and data limitations
 
@@ -120,7 +124,7 @@ the repository and states the relevant limitation alongside it.
 
 | Criterion | Evidence a reviewer can inspect | Boundary / remaining weakness |
 | --- | --- | --- |
-| **Technological implementation** | FastAPI + React/TypeScript application; 25-rule engine; synthetic-data logistic-regression estimate; human-approved action state machine; PayPal Orders v2 Sandbox client; 215-test baseline, 32 browser runs and 16/16 mutation checks in the last recorded local run, plus 2 new safety tests awaiting execution | The recorded build did not make a live PayPal Sandbox call or a live Gemini request; the default walkthrough is mock/template based; PayPal dispute submission is simulated |
+| **Technological implementation** | FastAPI + React/TypeScript application; 25-rule engine; synthetic-data logistic-regression estimate; human-approved action state machine; PayPal Orders v2 Sandbox client with fail-closed `sandbox` mode; 237 backend tests, 32 browser runs and 16/16 mutation checks in the 2026-12-04 local run (incl. the now-verified shipment-safety tests) | The recorded build did not make a live PayPal Sandbox call or a live Gemini request; the default walkthrough is mock/template based; PayPal dispute submission is simulated |
 | **Design** | Guided walkthrough, separate Orders / Action Inbox / Audit / Disputes experiences, explicit provenance labels, responsive Playwright coverage | The demonstrated checkout and external results use mock/simulated data; no production merchant usability study is claimed |
 | **Potential impact** | Focuses on the operational gap between an order being shipped and the evidence being available when a dispute occurs; shows evidence present/missing and a response packet | No measured reduction in disputes, chargebacks, losses or merchant workload; no real-merchant outcome study is included |
 | **Innovation / idea** | Connects pre-dispute evidence readiness with post-dispute packet preparation and human-approved actions, rather than presenting only a dispute-response text generator | This is a product-direction distinction, not a claim that no competing product offers similar features; the wider gallery includes adjacent dispute automation projects |
