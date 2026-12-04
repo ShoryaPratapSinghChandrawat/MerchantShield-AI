@@ -31,11 +31,16 @@ The implementation includes:
 
 The latest full local verification is dated **2026-12-04** (quality milestone):
 
-- **243 backend tests passed, 0 failed** across 24 files (local, mocked HTTP).
+- **248 backend tests passed, 0 failed** across 24 files (local, mocked HTTP).
 - Live provider verification is owner-gated: `scripts/verify_gemini_live.py` and
   `scripts/verify_paypal_live.py` run locally with env-var credentials, or via
-  the manual `Live verification (manual)` workflow using GitHub repository
-  secrets once it is on the default branch. Neither has been run yet (NOT RUN).
+  the manual `Live verification (manual)` workflow (active on `main`) using
+  GitHub repository secrets. **Live Gemini: PASS on 2026-12-04** (owner's key,
+  model `gemini-3.5-flash`, 1 attempt, hallucination guard passed —
+  [run 47267202992](https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47267202992)).
+  The app-default `gemini-2.5-flash` returned 404 for this key; set
+  `LLM_MODEL=gemini-3.5-flash` at runtime for real AI drafts. Live PayPal
+  Sandbox: still **NOT RUN** (no Sandbox credentials supplied).
 - 16 Playwright tests across two viewport sizes (32 browser runs) passed.
 - The two planner shipment-data safety regression tests added on 2026-11-24
   **have now been run and pass**; 18 new `PAYPAL_MODE=sandbox` fail-closed tests
@@ -53,8 +58,10 @@ treating the branch as CI-green.
 
 - No live PayPal Sandbox request was made. The client was tested using mocked
   HTTP transports; the demo defaults to the local mock adapter.
-- No live Gemini request was made. The default response-drafting path uses
-  deterministic templates.
+- One live Gemini draft call was verified (PASS, run 47267202992, model
+  `gemini-3.5-flash`). The default response-drafting path still uses
+  deterministic templates unless `LLM_PROVIDER=gemini` + a working
+  `LLM_MODEL` are configured; the 2.5-flash default 404s for the owner's key.
 - Dispute submission/evidence upload to PayPal is not implemented; submission
   is simulated.
 - No Windows machine executed the build.

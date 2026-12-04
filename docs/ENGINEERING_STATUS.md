@@ -159,11 +159,11 @@ Final status (evidence in §7, §10):
 - [x] **PASS** — Production PayPal hosts remain rejected (`test_config_guard.py`, T1; unchanged guard).
 - [x] **PASS** — Human approval required before consequential actions (`test_actions.py`, T1; execute requires APPROVED; misconfigured execute leaves action APPROVED).
 - [x] **PASS** — UNKNOWN/ambiguous outcomes stay unresolved until reconciliation (`test_actions.py` + new reconcile-503 test keeps UNKNOWN).
-- [x] **PASS** — Historical test counts replaced with observed current counts (243 across 24 files after the live-verify guard tests; README/REVIEWER_GUIDE/HANDOFF updated).
+- [x] **PASS** — Historical test counts replaced with observed current counts (248 across 24 files after the live-verify guard + annotation + list-models tests; README/REVIEWER_GUIDE/HANDOFF updated).
 - [x] **PASS** — Backend, frontend, Playwright, mutation tests, and CI actually run (T1–T7; CI run 47260779870 all green).
 - [x] **PASS** — README and `.env` template match runtime configuration (mode comments + sandbox note verified against behaviour).
 - [x] **PASS** — Synthetic/mock/Sandbox/generated/unknown states remain distinct (source labels unchanged; honesty scan T8; misconfigured is a distinct non-record state).
-- [x] **BLOCKED/NOT RUN** — Live provider verification: no credentials in this environment; explicitly marked NOT RUN (§8). Owner prerequisite.
+- [x] **PASS (Gemini) / NOT RUN (PayPal Sandbox)** — Live Gemini verified PASS on 2026-12-04 via the owner-gated workflow with the owner's repository secret (run 47267202992, model `gemini-3.5-flash`, guard passed; §7 campaign). Live PayPal Sandbox explicitly NOT RUN — Sandbox credentials not supplied (§8). No live result inferred from mocks.
 - [x] **PASS** — Existing license and copyright notices unchanged (`LICENSE` untouched; placeholder preserved).
 - [x] **PASS** — A live hosted demo is not claimed without deployment evidence (local live preview provided; public deployment BLOCKED; README makes no public-demo claim).
 
@@ -198,11 +198,17 @@ exist), confirming the tests are meaningful regression coverage.
 
 ### CI (authoritative, pinned browser)
 
-- **Final-commit run URL:** <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47261266203>
-  on commit `4685fffae2431fabd75b5eea972eb8836fd04b29` (the final tree).
-- **Code-commit run URL:** <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47260779870>
-  on commit `9d07e576bb1784b451dc280403273a4ac4138c5c` (identical code; the later
-  commit changed only this document).
+- **Current code-commit run URL:** <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47266831420>
+  on commit `f2684fac8b556de485aa4f7a2d561328b6bc59f7` (annotations + model
+  discovery; **SUCCESS**, all three jobs). The doc commit that records this run
+  changes only Markdown/`.env.example` comments; its own push run is recorded
+  in PR #2.
+- **`main` after owner merged PR #1:** run
+  <https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47264308861>
+  on merge commit `c19ac5c` — **SUCCESS**.
+- **Earlier milestone runs (all SUCCESS, historical):** 47260779870 (`9d07e576`),
+  47261266203 (`4685fff`), 47261525124 (`ab4b8fd`), 47263490975 + 47263780210
+  (`b058128`), 47266454913 (`2c382c2`).
 - **Trigger:** push to `arena/90e45926-merchantshield-ai`
 - **Overall conclusion (both runs):** **SUCCESS**
   - Backend tests (Python 3.11): **success**
@@ -212,8 +218,8 @@ exist), confirming the tests are meaningful regression coverage.
     `Upload screenshots, console logs and the HTML report`.
 - **Note:** raw CI job logs could not be downloaded in this sandbox (the
   `results-receiver.actions.githubusercontent.com` host is blocked); the per-job
-  conclusions above come from the GitHub Actions API. The CI suite is the same
-  237-test backend suite that passed locally (T1).
+  conclusions above come from the GitHub Actions API. CI runs the same backend
+  suite that passed locally (248 tests at the current commit; T13).
 - **Non-blocking annotations:** GitHub flagged that `actions/checkout@v4`,
   `setup-python@v5`, `setup-node@v4`, `upload-artifact@v4` target Node 20 and are
   force-run on Node 24 (deprecation warning). The workflow is green; bumping these
@@ -256,17 +262,76 @@ chat or source:
 
 Live Gemini / live PayPal Sandbox remain **NOT RUN** until the owner executes
 one of these paths. No live result is inferred from the mocked guard tests.
+*(Superseded for Gemini by the live-verification campaign below; PayPal
+Sandbox is still NOT RUN.)*
+
+### Live-verification campaign (2026-12-04, after owner merged PR #1)
+
+**Owner actions:** merged PR #1 personally (2026-12-04T04:08:12Z) → the manual
+workflow is registered on `main`; added `LLM_API_KEY` as a **repository**
+Actions secret (first two attempts placed it as an *Environment* secret under
+env `jwjw`, which a job without an `environment:` key cannot read — runs
+47264703037 and 47265349444 failed the presence check; the key value was never
+seen by this session).
+
+**Observability fix (commits `2c382c2`, `f2684fa`):** run 47265918561 passed the
+secret check but the live step failed exit 1 with no readable reason (artifact
+blob + raw-log hosts are unreachable from this sandbox). Both verification
+scripts now emit `::error::`/`::notice::` check-run annotations and append to
+`GITHUB_STEP_SUMMARY` in CI (key never included; no-op outside CI), and
+`verify_gemini_live.py` gained a read-only `--list-models` mode (one
+`GET /v1beta/models`; prints only API-reported `generateContent` model ids).
+The workflow gained `gemini_model` and `list_models` inputs. Dispatching with
+`--ref arena/90e45926-merchantshield-ai` uses the branch's workflow + code, so
+this was exercised without a merge.
+
+**Dispatch history (all `workflow_dispatch`, Gemini job only, PayPal skipped):**
+
+| Run | Input | Result (from check-run annotations API) |
+| --- | --- | --- |
+| 47264703037 | default | FAIL — secret empty (Environment-secret misplacement) |
+| 47265349444 | default | FAIL — secret empty (same cause) |
+| 47265918561 | default | secret OK; live step exit 1, reason unreadable (pre-annotation script) |
+| 47266465252 | default, branch ref | FAIL — `http-404`: default model `gemini-2.5-flash` not served for this key |
+| 47266830780 | `list_models=true` | SUCCESS — API listed the key's `generateContent` models (incl. `gemini-2.5-flash`, `gemini-flash-latest`, `gemini-3.5-flash`, …); listing alone does not prove serving |
+| 47266945072 | `gemini_model=gemini-flash-latest` | FAIL — `ReadTimeout` (exceeds the adapter's real 20 s runtime budget, both attempts) |
+| 47267116230 | `gemini_model=gemini-2.5-flash-lite` | FAIL — `http-404` |
+| **47267202992** | `gemini_model=gemini-3.5-flash` | **PASS — live model response, 1 HTTP attempt, hallucination guard passed** |
+
+**Live Gemini verdict: PASS** —
+<https://github.com/ShoryaPratapSinghChandrawat/MerchantShield-AI/actions/runs/47267202992>
+(commit `f2684fa`, job 144820646967 SUCCESS, PayPal job skipped; sanitized
+evidence artifact `live-gemini-evidence`, id 15809027434, 1574 B — downloadable
+from the run page in a browser; this sandbox cannot reach the blob host; cost
+UNKNOWN, owner's Google plan; input was a SYNTHETIC facts packet, no real
+order/dispute data). Model ids were discovered from the API, never guessed.
+
+**Owner decision this creates:** the app's default `LLM_MODEL`
+(`gemini-2.5-flash`) 404s for this key, so runtime AI drafts would fall back to
+templates (honestly labelled). To get real AI drafts, set
+`LLM_MODEL=gemini-3.5-flash` in the runtime environment. The app default was
+NOT changed (other keys may serve 2.5-flash; availability varies per key).
+README / `.env.example` / HANDOFF / REVIEWER_GUIDE document this.
+
+**Live PayPal Sandbox: still NOT RUN** — `PAYPAL_CLIENT_ID` /
+`PAYPAL_CLIENT_SECRET` repository secrets have not been supplied.
+
+| # | Exact command | Result | Exit |
+| --- | --- | --- | --- |
+| T12 | `cd backend && ../.venv/bin/python -m pytest tests/test_live_verify_guards.py -o addopts="" -q` | **11 passed** (6 original + 3 annotation + 2 list-models guards) | 0 |
+| T13 | `cd backend && ../.venv/bin/python -m pytest -o addopts="" --strict-markers --strict-config -q` (full suite) | **248 passed, 0 failed** across 24 files | 0 |
+| T14 | `gh workflow run live-verification.yml --ref arena/90e45926-merchantshield-ai -f verify_gemini=true -f gemini_model=gemini-3.5-flash -f verify_paypal=false` | run 47267202992 **SUCCESS**; annotation: "Gemini LIVE verification PASS (model=gemini-3.5-flash, attempts=1, guard_triggered=False)" | 0 |
 
 ## 8. Blocked decisions and owner prerequisites
 
 | Item | Status | What the owner must do |
 | --- | --- | --- |
-| Live PayPal Sandbox verification | **BLOCKED — no credentials** | Set `PAYPAL_CLIENT_ID`/`PAYPAL_CLIENT_SECRET` (Sandbox app) outside source/chat, then run `.venv/bin/python scripts/verify_paypal_live.py`. Never paste secrets into chat. |
-| Live Gemini verification | **BLOCKED — no credentials** | Set `LLM_PROVIDER=gemini` + `LLM_API_KEY`, then exercise a draft. |
+| Live PayPal Sandbox verification | **BLOCKED — no credentials** | Add `PAYPAL_CLIENT_ID`/`PAYPAL_CLIENT_SECRET` (Sandbox app) as **repository** Actions secrets, then run the PayPal job of the manual workflow — or set them locally and run `scripts/verify_paypal_live.py`. Never paste secrets into chat. |
+| Live Gemini verification | **DONE — PASS (2026-12-04)** | Owner added the `LLM_API_KEY` repository secret; run 47267202992 verified model `gemini-3.5-flash` (§7 campaign). Remaining owner choice: set `LLM_MODEL=gemini-3.5-flash` at runtime (the 2.5-flash default 404s for this key). |
 | Public hosted demo deployment | **BLOCKED — deployment authorization** | Owner must authorize a hosting target. A local live preview is provided; no public deployment is claimed. |
 | License copyright holder | **BLOCKED — owner decision** | Replace `[COPYRIGHT HOLDER - owner to confirm]` in `LICENSE`. Not changed by this work. |
 | Branch name `agent/merchantshield-quality` | **BLOCKED — session constraint** | Arena pins this session to `arena/90e45926-merchantshield-ai`; work lands here. |
-| Opening/merging a PR | **PENDING owner approval** | Branch left ready for review; no PR opened or merged without explicit approval. |
+| Opening/merging a PR | **PR #1 merged by owner; PR #2 pending** | Owner merged PR #1 personally (2026-12-04T04:08:12Z). PR #2 (annotations + model discovery + live-result docs) awaits the owner's personal merge approval. |
 
 ## 9. Remaining risks
 
@@ -295,45 +360,55 @@ one of these paths. No live result is inferred from the mocked guard tests.
 - Demo story classifies its own MOCK checkout row as demo data so the labelled
   sample tracking works again; real Sandbox story rows stay `is_demo=False`.
 - Test-isolation fix: the process-wide PayPal facade is reset per test client.
-- 26 new backend tests (18 sandbox fail-closed + 1 story classification + 1
-  source-axis planner defense + 6 live-verify script guards). Suite:
-  **243 passed, 0 failed** across 24 files.
+- 31 new backend tests (18 sandbox fail-closed + 1 story classification + 1
+  source-axis planner defense + 11 live-verify script guards incl. CI
+  annotations and read-only model listing). Suite:
+  **248 passed, 0 failed** across 24 files.
 - Owner-gated live-verification path: `scripts/verify_gemini_live.py` +
   `.github/workflows/live-verification.yml` (workflow_dispatch only, repository
-  secrets, sanitized evidence). Live calls still NOT RUN pending owner action.
-- Docs truth: 215 → 243, shipment-safety tests marked verified, Windows label
+  secrets, sanitized evidence, `::error::`/`::notice::` annotations,
+  `gemini_model`/`list_models` inputs). **Live Gemini: PASS** (run 47267202992,
+  model `gemini-3.5-flash`; the 2.5-flash default 404s for the owner's key —
+  runtime needs `LLM_MODEL=gemini-3.5-flash`). Live PayPal Sandbox: NOT RUN.
+- Docs truth: 215 → 248, shipment-safety tests marked verified, Windows label
   corrected, `.env.example` matches runtime, sixth honesty rule documented,
   README explains both safe credential paths.
 - 9 screenshots published under `docs/screenshots/` (incl. fail-closed evidence).
 
-**Observed results:** T1–T11 (§7) all green; mutation 16/16; Playwright 32/32;
-CI all three jobs SUCCESS on `9d07e576`, `4685fff` and `ab4b8fd` (runs 47260779870,
-47261266203, 47261525124); the follow-up commit adds the live-verify path and is
-CI-verified on push.
+**Observed results:** T1–T14 (§7) all green; mutation 16/16; Playwright 32/32;
+CI all three jobs SUCCESS on every recorded commit (see §7 CI list), including
+`main` after the owner's PR #1 merge (run 47264308861) and the current code
+commit `f2684fa` (run 47266831420). Live Gemini PASS (run 47267202992).
 
 **Distinct states preserved:** MOCK / SIMULATED / PAYPAL_SANDBOX source labels
 unchanged; `misconfigured` is a non-record operational state (no rows produced);
 UNKNOWN still exits only via reconciliation; synthetic ML estimate still labelled
 ESTIMATE/SYNTHETIC.
 
-**NOT RUN / BLOCKED (no fabrication):** live PayPal Sandbox call, live Gemini
-call, public hosted deployment, Windows execution, license-holder decision.
+**NOT RUN / BLOCKED (no fabrication):** live PayPal Sandbox call (credentials
+not supplied), public hosted deployment, Windows execution, license-holder
+decision. Live Gemini is **PASS** (run 47267202992) — no longer in this list.
 
 **Independent review:** this session implemented the work and must not score it.
 The /10 criteria scores are reserved for a fresh independent reviewer (§12).
-The factual acceptance checklist in §6 is PASS except live provider verification,
-which is BLOCKED/NOT RUN pending owner credentials.
+The factual acceptance checklist in §6 is PASS except live PayPal Sandbox
+verification, which is NOT RUN pending owner Sandbox credentials.
 
 ## 11. Highest-value next work
 
-1. Owner runs `scripts/verify_paypal_live.py` with Sandbox credentials to produce
-   the first live PayPal Sandbox evidence (and a live Gemini draft if desired).
-2. Bump CI action majors to clear the Node-20 deprecation warnings.
-3. Owner confirms the `LICENSE` copyright holder.
-4. Optional: a startup OAuth probe for `auto` mode (would surface bad credentials
+1. Owner supplies `PAYPAL_CLIENT_ID` / `PAYPAL_CLIENT_SECRET` repository secrets
+   and runs the PayPal job of the manual workflow (or
+   `scripts/verify_paypal_live.py` locally) to produce the first live PayPal
+   Sandbox evidence. Gemini is already verified (run 47267202992).
+2. Owner merges PR #2 (annotations + model discovery + docs) so the new
+   workflow inputs appear in the Actions UI on `main`, and sets
+   `LLM_MODEL=gemini-3.5-flash` wherever runtime AI drafts are wanted.
+3. Bump CI action majors to clear the Node-20 deprecation warnings.
+4. Owner confirms the `LICENSE` copyright holder.
+5. Optional: a startup OAuth probe for `auto` mode (would surface bad credentials
    earlier; must not break zero-credential boot or add a network call to tests).
-5. Windows 11 / PowerShell verification on a real machine.
-6. Public deployment only after explicit owner authorization.
+6. Windows 11 / PowerShell verification on a real machine.
+7. Public deployment only after explicit owner authorization.
 
 ## 12. Independent review handoff
 
