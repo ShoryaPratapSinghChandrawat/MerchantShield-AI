@@ -80,6 +80,7 @@ def make_client(
     ) -> TestClient:
         from app.core.config import reset_settings_cache
         from app.db.base import reset_engine_for_tests
+        from app.services.paypal_service import reset_paypal_service
 
         monkeypatch.delenv("DEMO_MODE", raising=False)
         if demo_mode is not None:
@@ -96,6 +97,11 @@ def make_client(
 
         reset_settings_cache()
         reset_engine_for_tests()
+        # The PayPal facade is a process-wide singleton keyed to the settings
+        # at construction time. Reset it so each client gets a facade that
+        # matches ITS OWN mode/credentials, never a stale one cached by an
+        # earlier test (e.g. a MOCK service leaking into a sandbox-mode test).
+        reset_paypal_service()
 
         from app.main import create_app
 
@@ -111,9 +117,11 @@ def make_client(
 
     from app.core.config import reset_settings_cache
     from app.db.base import reset_engine_for_tests
+    from app.services.paypal_service import reset_paypal_service
 
     reset_engine_for_tests()
     reset_settings_cache()
+    reset_paypal_service()
 
 
 @pytest.fixture

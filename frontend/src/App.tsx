@@ -95,8 +95,13 @@ export function App(): React.JSX.Element {
               <Pill tone={health?.demo_mode === true ? 'warn' : 'neutral'} mono>
                 demo {health?.demo_mode === true ? 'on' : 'off'}
               </Pill>
-              <Pill tone="info" mono>
+              <Pill
+                tone={health?.paypal_configuration_error ? 'bad' : 'info'}
+                mono
+                testId="paypal-mode-pill"
+              >
                 paypal {health?.paypal_mode ?? '…'}
+                {health?.paypal_effective_mode === 'misconfigured' ? ' (misconfigured)' : ''}
               </Pill>
               <Pill tone="neutral" mono>
                 llm {health?.llm_provider ?? '…'}
@@ -109,6 +114,17 @@ export function App(): React.JSX.Element {
           {healthError !== null && (
             <p role="alert" className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900">
               {healthError}
+            </p>
+          )}
+          {health?.paypal_configuration_error != null && (
+            <p
+              role="alert"
+              data-testid="paypal-config-error"
+              className="rounded border border-red-300 bg-red-50 px-2 py-1 text-xs text-red-900"
+            >
+              <span className="font-semibold">PayPal Sandbox is not configured. </span>
+              {health.paypal_configuration_error} No PayPal action will run until this is
+              fixed; the app will not fall back to MOCK.
             </p>
           )}
         </div>
