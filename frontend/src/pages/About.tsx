@@ -138,10 +138,20 @@ export function AboutPage(): React.JSX.Element {
           </ul>
           <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500">
             Actions executed so far: {data.actions_executed}. PayPal mode:{' '}
-            <span className="font-mono">{data.paypal.mode}</span> ({data.paypal.source_label}),
+            <span className="font-mono">{data.paypal.mode}</span>
+            {data.paypal.source_label != null && <> ({data.paypal.source_label})</>},
             credentials {data.paypal.credentials_present ? 'present' : 'not configured'}. LLM
             provider: <span className="font-mono">{data.llm.provider}</span> — {data.llm.fallback}
           </p>
+          {data.paypal.error != null && (
+            <p
+              role="alert"
+              data-testid="about-paypal-config-error"
+              className="border-t border-red-100 bg-red-50 px-4 py-2 text-[11px] text-red-900"
+            >
+              {data.paypal.error}
+            </p>
+          )}
         </Card>
 
         <Card testId="honesty-card">

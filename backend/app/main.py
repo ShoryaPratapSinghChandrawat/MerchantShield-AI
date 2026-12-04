@@ -51,6 +51,16 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             "explicitly if you want the demo dataset."
         )
 
+    # Fail loudly in the logs when an explicit Sandbox request cannot be
+    # honoured. The app still starts so /api/health and the UI can explain the
+    # problem; every PayPal-dependent operation returns a clean 503 instead of
+    # silently mocking.
+    from app.services.paypal_service import sandbox_configuration_error
+
+    paypal_config_error = sandbox_configuration_error(settings)
+    if paypal_config_error is not None:
+        logger.error("PayPal configuration invalid: %s", paypal_config_error)
+
     logger.info("Starting MerchantShield AI with config: %s", settings.safe_dump())
 
     init_db()

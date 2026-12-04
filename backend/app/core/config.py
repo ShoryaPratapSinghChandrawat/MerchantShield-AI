@@ -165,7 +165,17 @@ class Settings(BaseSettings):
 
     @property
     def has_paypal_credentials(self) -> bool:
-        return bool(self.paypal_client_id and self.paypal_client_secret)
+        """True only when BOTH credentials are non-blank.
+
+        Whitespace-only values are not credentials: treating ``" "`` as present
+        would let ``auto`` select a broken live client and would hide an
+        incomplete ``sandbox`` configuration. Stripping here keeps the notion of
+        "credentials exist" identical everywhere it is used.
+        """
+        return bool(
+            (self.paypal_client_id or "").strip()
+            and (self.paypal_client_secret or "").strip()
+        )
 
     def safe_dump(self) -> dict[str, Any]:
         """Configuration snapshot that is safe to log or return over HTTP.

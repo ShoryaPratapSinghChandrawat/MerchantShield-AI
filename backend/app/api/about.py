@@ -12,7 +12,11 @@ from app.models.action import Action
 from app.models.enums import ActionStatus, SourceLabel
 from app.models.order import Order
 from app.services import risk_model
-from app.services.paypal_service import get_paypal_service
+from app.services.paypal_service import (
+    PayPalConfigurationError,
+    effective_paypal_mode,
+    get_paypal_service,
+)
 
 router = APIRouter(prefix="/about", tags=["about"])
 
@@ -30,6 +34,18 @@ def methodology(db: Session = Depends(get_db)) -> dict[str, object]:
     executed = db.scalar(
         select(func.count()).select_from(Action).where(Action.status == ActionStatus.EXECUTED.value)
     )
+    try:
+        paypal_info = get_paypal_service().describe()
+    except PayPalConfigurationError as exc:
+        # The methodology page must still render and explain the problem rather
+        # than 500-ing. No source label is claimed because no adapter ran.
+        paypal_info = {
+            "mode": effective_paypal_mode(settings),
+            "source_label": None,
+            "credentials_present": settings.has_paypal_credentials,
+            "base_url": settings.paypal_base_url,
+            "error": str(exc),
+        }
     return {
         "rule_score": {
             "what": "Integer points from hand-written rules over your order fields.",
@@ -58,7 +74,7 @@ def methodology(db: Session = Depends(get_db)) -> dict[str, object]:
             "model": settings.llm_model,
             "fallback": "Deterministic templates of the same shape; drafts are labelled.",
         },
-        "paypal": get_paypal_service().describe(),
+        "paypal": paypal_info,
         "honesty_rules": [
             "Every record shows the source it actually came from.",
             "An external action is only EXECUTED after a confirmed success.",

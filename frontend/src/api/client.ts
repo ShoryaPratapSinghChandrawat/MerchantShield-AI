@@ -360,6 +360,8 @@ export async function fetchHealth(): Promise<Health> {
     paypal_credentials_present: bool(raw, 'paypal_credentials_present'),
     llm_provider: str(raw, 'llm_provider'),
     server_time: str(raw, 'server_time'),
+    paypal_effective_mode: str(raw, 'paypal_effective_mode'),
+    paypal_configuration_error: strOrNull(raw, 'paypal_configuration_error'),
   };
 }
 

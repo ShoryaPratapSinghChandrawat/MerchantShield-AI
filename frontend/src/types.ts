@@ -36,6 +36,10 @@ export interface Health {
   readonly paypal_credentials_present: boolean;
   readonly llm_provider: string;
   readonly server_time: string;
+  /** What the facade will actually do: live-sandbox | mock | misconfigured. */
+  readonly paypal_effective_mode: string;
+  /** Non-null when PAYPAL_MODE=sandbox cannot be honoured (missing credentials). */
+  readonly paypal_configuration_error: string | null;
 }
 
 export interface RiskReason {
@@ -318,9 +322,11 @@ export interface Methodology {
   readonly llm: { readonly provider: string; readonly model: string | null; readonly fallback: string };
   readonly paypal: {
     readonly mode: string;
-    readonly source_label: SourceLabel;
+    /** Null when the facade is misconfigured and no adapter ran. */
+    readonly source_label: SourceLabel | null;
     readonly credentials_present: boolean;
     readonly base_url: string;
+    readonly error?: string | null;
   };
   readonly honesty_rules: string[];
 }

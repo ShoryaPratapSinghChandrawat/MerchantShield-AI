@@ -8,8 +8,15 @@ FAILED  - known NOT to have happened: local validation, connection refused,
 UNKNOWN - may have happened: read timeout, connection reset, any 5xx, a crash
           after sending. Never retried automatically.
 
-The facade never raises into the API. A PayPal outage produces a labelled
-result, not a 500.
+The facade never raises into the API for a PayPal *outage*: that produces a
+labelled result, not a 500. A *configuration* error is different and deliberate:
+when ``PAYPAL_MODE=sandbox`` is requested but the Sandbox credentials are
+missing or incomplete, the facade refuses to construct at all
+(:class:`PayPalConfigurationError`) rather than silently downgrading to MOCK.
+The API boundary turns that refusal into a clean 503 with an actionable message,
+and ``/api/health`` reports the misconfiguration so the UI can say so on screen.
+``auto`` and ``mock`` keep their documented behaviour (``auto`` falls back to a
+clearly-labelled MOCK adapter when no credentials exist).
 """
 
 from __future__ import annotations
@@ -32,6 +39,59 @@ logger = logging.getLogger(__name__)
 
 Outcome = Literal["EXECUTED", "FAILED", "UNKNOWN"]
 ReconcileOutcome = Literal["APPLIED", "NOT_APPLIED", "INDETERMINATE"]
+
+#: The mode the app will actually run in, as opposed to the requested
+#: ``PAYPAL_MODE``. ``misconfigured`` means an explicit ``sandbox`` request that
+#: cannot be honoured; it never produces records and never mocks.
+EffectivePayPalMode = Literal["live-sandbox", "mock", "misconfigured"]
+
+
+class PayPalConfigurationError(RuntimeError):
+    """``PAYPAL_MODE=sandbox`` was requested but cannot be honoured.
+
+    Raised instead of silently downgrading to MOCK. The message names the
+    missing environment variables so the operator can fix the configuration.
+    """
+
+
+def sandbox_configuration_error(settings: Settings) -> str | None:
+    """Return why an explicit ``sandbox`` request cannot be honoured, or None.
+
+    Only ``PAYPAL_MODE=sandbox`` is fail-closed. ``auto`` is allowed to fall back
+    to a labelled MOCK adapter (documented in ``.env.example``); ``mock`` never
+    needs credentials. Blank/whitespace-only credentials count as missing.
+    """
+    if settings.paypal_mode != "sandbox":
+        return None
+    missing = [
+        name
+        for name, value in (
+            ("PAYPAL_CLIENT_ID", settings.paypal_client_id),
+            ("PAYPAL_CLIENT_SECRET", settings.paypal_client_secret),
+        )
+        if not (value or "").strip()
+    ]
+    if not missing:
+        return None
+    return (
+        f"PAYPAL_MODE=sandbox requires {' and '.join(missing)}. "
+        "Set the missing Sandbox credential(s), or explicitly choose "
+        "PAYPAL_MODE=mock or PAYPAL_MODE=auto. MerchantShield will not silently "
+        "fall back to MOCK when Sandbox was requested."
+    )
+
+
+def effective_paypal_mode(settings: Settings) -> EffectivePayPalMode:
+    """The mode the facade will run in, derived from settings alone.
+
+    Shared by ``PayPalService._configure`` and ``/api/health`` so the UI and the
+    facade can never disagree about what will actually happen.
+    """
+    if sandbox_configuration_error(settings) is not None:
+        return "misconfigured"
+    if settings.paypal_mode != "mock" and settings.has_paypal_credentials:
+        return "live-sandbox"
+    return "mock"
 
 
 @dataclass
@@ -69,10 +129,15 @@ class PayPalService:
     # ------------------------------------------------------------------ mode
     def _configure(self) -> None:
         s = self.settings
-        if s.paypal_mode == "mock":
-            self.mode = "mock"
-            return
-        if s.has_paypal_credentials:
+        mode = effective_paypal_mode(s)
+        if mode == "misconfigured":
+            # Fail closed: an explicit Sandbox request must never downgrade to
+            # MOCK. The API boundary converts this into a clean 503; health
+            # reports it so the UI can explain the misconfiguration.
+            raise PayPalConfigurationError(
+                sandbox_configuration_error(s) or "PayPal Sandbox is not configured."
+            )
+        if mode == "live-sandbox":
             self.client = PayPalClient(
                 base_url=s.paypal_base_url,
                 client_id=s.paypal_client_id or "",
@@ -80,10 +145,10 @@ class PayPalService:
             )
             self.mode = "live-sandbox"
             return
-        if s.paypal_mode == "sandbox":
-            logger.warning(
-                "PAYPAL_MODE=sandbox but no credentials are configured; falling "
-                "back to MOCK. Every record produced will be labelled MOCK."
+        if s.paypal_mode == "auto":
+            logger.info(
+                "PAYPAL_MODE=auto without PayPal credentials; using the MOCK "
+                "adapter. Every record produced will be labelled MOCK."
             )
         self.mode = "mock"
 

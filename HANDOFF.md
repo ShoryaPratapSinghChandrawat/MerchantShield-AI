@@ -29,18 +29,25 @@ The implementation includes:
 
 ## Verification record and limits
 
-The README records the latest full local verification on 2026-11-11:
+The latest full local verification is dated **2026-12-04** (quality milestone):
 
-- 215 backend tests passed in that recorded run.
+- **243 backend tests passed, 0 failed** across 24 files (local, mocked HTTP).
+- Live provider verification is owner-gated: `scripts/verify_gemini_live.py` and
+  `scripts/verify_paypal_live.py` run locally with env-var credentials, or via
+  the manual `Live verification (manual)` workflow using GitHub repository
+  secrets once it is on the default branch. Neither has been run yet (NOT RUN).
 - 16 Playwright tests across two viewport sizes (32 browser runs) passed.
-- Two planner shipment-data safety regression tests were added on 2026-11-24; their execution result is pending and they are not included in the 215-test baseline.
+- The two planner shipment-data safety regression tests added on 2026-11-24
+  **have now been run and pass**; 18 new `PAYPAL_MODE=sandbox` fail-closed tests
+  also pass.
 - 16/16 applicable mutations were caught.
 - TypeScript type-check and Vite build passed.
-- A clean-copy quick start was recorded as verified in the Linux sandbox.
+- Fresh `.venv` + `npm ci` setup from the documented commands in a Linux sandbox.
 
-The same record states that GitHub Actions was green on the Phase 0 commit
-`048cdd4`; CI for the later phases had not been verified at that time. A new
-CI run should be inspected before treating the current main branch as CI-green.
+The GitHub Actions result for the quality branch is recorded in
+[`docs/ENGINEERING_STATUS.md`](docs/ENGINEERING_STATUS.md); the earlier Phase-0
+green run (`048cdd4`) is historical. Inspect the latest Actions run before
+treating the branch as CI-green.
 
 **Not verified in the recorded build:**
 

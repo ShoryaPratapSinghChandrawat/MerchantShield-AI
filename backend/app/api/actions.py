@@ -10,14 +10,28 @@ from app.db.base import get_db
 from app.models.action import Action
 from app.schemas.actions import ReconcileRequest
 from app.services import actions as action_service
-from app.services.paypal_service import PayPalService, get_paypal_service
+from app.services.paypal_service import (
+    PayPalConfigurationError,
+    PayPalService,
+    get_paypal_service,
+)
 
 router = APIRouter(prefix="/actions", tags=["actions"])
 
 
 def paypal_dep() -> PayPalService:
-    """Dependency indirection so tests can override it with app.dependency_overrides."""
-    return get_paypal_service()
+    """Dependency indirection so tests can override it with app.dependency_overrides.
+
+    A misconfigured ``PAYPAL_MODE=sandbox`` request fails closed here with a
+    clean 503 and an actionable message, rather than silently mocking or
+    crashing into a 500. No action is claimed and no external call is made.
+    """
+    try:
+        return get_paypal_service()
+    except PayPalConfigurationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
 
 
 def _get_action_or_404(session: Session, action_id: int) -> Action:

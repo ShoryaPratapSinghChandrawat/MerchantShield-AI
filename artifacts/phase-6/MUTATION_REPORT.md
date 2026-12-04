@@ -1,7 +1,7 @@
 # Mutation report - Phase 6
 
-- Generated: `2026-11-09T18:45:23Z`
-- Working-tree fingerprint (unchanged by this run): `2a2b98b6870273c4...`
+- Generated: `2026-12-04T03:33:29Z`
+- Working-tree fingerprint (unchanged by this run): `9873fbd609508ee9...`
 - Applicable mutations: **16**
 - Caught: **16** | Survived: **0** | Target missing: **0** | Not yet applicable: 0
 
@@ -214,3 +214,4 @@ does not really cover that guarantee.
 - **Tests that failed as required:**
 
   - `FAILED tests/test_actions.py::test_agent_proposals_are_pending_and_cannot_execute`
+
